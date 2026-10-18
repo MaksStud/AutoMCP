@@ -8,16 +8,17 @@ from app.registry import registry
 
 
 def send(message: dict[str, Any]) -> None:
-    """Надіслати одну відповідь клієнту через stdout.
+    """
+    Send a single response to the client via stdout.
 
-    :param message: Відповідь у форматі JSON-RPC.
+    :param message: Response in JSON-RPC format.
     """
     sys.stdout.write(json.dumps(message, ensure_ascii=False) + "\n")
     sys.stdout.flush()
 
 
 def main() -> None:
-    """Читати запити з stdin і відповідати на кожен, крім notification."""
+    """Read requests from stdin and respond to each one, except for 'notification'."""
     sys.stdin.reconfigure(encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8")
 
@@ -25,7 +26,6 @@ def main() -> None:
         try:
             request = json.loads(line)
         except json.JSONDecodeError:
-            # Запит не прочитався, тому його id невідомий; специфікація вимагає null.
             send(build_error(None, PARSE_ERROR, "Parse error"))
             continue
         if "id" not in request:
