@@ -3,7 +3,7 @@ from typing import Any
 
 
 class Lifecycle(ABC):
-    """Базовий крок MCP: сам описує свій ``method`` і будує свій ``result``."""
+    """The basic MCP step: it defines its own ``method`` and constructs its own ``result``."""
 
     method: str
 
@@ -13,11 +13,12 @@ class Lifecycle(ABC):
 
     @abstractmethod
     def build_result(self) -> dict[str, Any]:
-        """Повернути унікальний result цього кроку."""
+        """Return the unique result of this step."""
 
     def to_dict(self) -> dict[str, Any]:
-        """Загорнути result у конверт JSON-RPC.
+        """
+        Wrap the result in a JSON-RPC envelope.
 
-        :returns: Готова відповідь для клієнта.
+        :returns: A ready-made reply for the client.
         """
         return {"jsonrpc": "2.0", "id": self.id, "result": self.build_result()}

@@ -2,9 +2,9 @@ import json
 import sys
 from typing import Any
 
-import service.lifecycle  # noqa: F401 — імпорт потрібен лише для реєстрації кроків
-from service.errors import PARSE_ERROR, build_error
-from service.registry import registry
+import app.lifecycle  # noqa: F401 — імпорт потрібен лише для реєстрації кроків
+from app.errors import PARSE_ERROR, build_error
+from app.registry import registry
 
 
 def send(message: dict[str, Any]) -> None:

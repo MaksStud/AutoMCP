@@ -1,8 +1,8 @@
 from typing import Any
 
 from core.config import settings
-from service.lifecycle_meta import Lifecycle
-from service.registry import registry
+from app.lifecycle_meta import Lifecycle
+from app.registry import registry
 
 
 @registry.register
@@ -23,3 +23,12 @@ class Ping(Lifecycle):
 
     def build_result(self) -> dict[str, Any]:
         return {}
+
+
+
+@registry.register
+class ToolsList(Lifecycle):
+    method = "tools/list"
+
+    def build_result(self):
+        return []
