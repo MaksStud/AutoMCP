@@ -1,5 +1,6 @@
 from typing import Any
 
+from service.errors import METHOD_NOT_FOUND, build_error
 from service.lifecycle_meta import Lifecycle
 
 
@@ -24,7 +25,10 @@ class Registry:
         :param request: Запит від клієнта.
         :returns: Відповідь JSON-RPC.
         """
-        step = self._steps[request["method"]]
+        method = request["method"]
+        step = self._steps.get(method)
+        if step is None:
+            return build_error(request["id"], METHOD_NOT_FOUND, f"Method not found: {method}")
         return step(request).to_dict()
 
 
