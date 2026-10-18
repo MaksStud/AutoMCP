@@ -5,25 +5,27 @@ from app.lifecycle_meta import Lifecycle
 
 
 class Registry:
-    """Єдина точка, де зібрані всі кроки: ``method`` -> клас кроку."""
+    """The only place where all the steps are gathered: ``method`` -> step class."""
 
     def __init__(self) -> None:
         self._steps: dict[str, type[Lifecycle]] = {}
 
     def register(self, step: type[Lifecycle]) -> type[Lifecycle]:
-        """Декоратор: додати клас кроку до реєстру за його ``method``.
+        """
+        Decorator: add a step class to the registry based on its ``method``.
 
-        :param step: Клас кроку з заповненим атрибутом ``method``.
-        :returns: Той самий клас, без змін.
+        :param step: A step class with the ``method`` attribute set.
+        :returns: The same class, unchanged.
         """
         self._steps[step.method] = step
         return step
 
     def handle(self, request: dict[str, Any]) -> dict[str, Any]:
-        """Знайти крок за ``method`` запиту і повернути його відповідь.
+        """
+        Find the step for the ``method`` request and return its response.
 
-        :param request: Запит від клієнта.
-        :returns: Відповідь JSON-RPC.
+        :param request: A request from the client.
+        :returns: The JSON-RPC response.
         """
         method = request["method"]
         step = self._steps.get(method)
