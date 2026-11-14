@@ -5,6 +5,8 @@ from pathlib import Path
 from typing import Any
 
 import auto_mcp.lifecycle
+from auto_mcp.api_client import api_client
+from auto_mcp.constants import DEFAULT_BASE_URL, DEFAULT_HOST, DEFAULT_PORT
 from auto_mcp.errors import PARSE_ERROR, build_error
 from auto_mcp.openapi_loader import OpenAPILoader
 from auto_mcp.registry import registry
