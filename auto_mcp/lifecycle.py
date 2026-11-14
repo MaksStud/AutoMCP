@@ -1,10 +1,10 @@
 from typing import Any
 
-from core.config import settings
-from app.lifecycle_meta import Lifecycle
-from app.api_client import api_client
-from app.registry import registry
-from app.tools import tool_registry
+from auto_mcp.api_client import api_client
+from auto_mcp.constants import SERVER_NAME, VERSION
+from auto_mcp.lifecycle_meta import Lifecycle
+from auto_mcp.registry import registry
+from auto_mcp.tools import tool_registry
 
 
 @registry.register
@@ -15,7 +15,7 @@ class Initialize(Lifecycle):
         return {
             "protocolVersion": self.params["protocolVersion"],
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "my-server", "version": settings.version},
+            "serverInfo": {"name": SERVER_NAME, "version": VERSION},
         }
 
 

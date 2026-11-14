@@ -1,6 +1,5 @@
-from app.auto_mcp import AutoMCP
-from core.config import settings
+from auto_mcp import AutoMCP
 
 if __name__ == "__main__":
-    mcp = AutoMCP(is_server=False, openapi_file=settings.openapi_path)
+    mcp = AutoMCP(is_server=False, openapi_file="openapi.json")
     mcp.run()

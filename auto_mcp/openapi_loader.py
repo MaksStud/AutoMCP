@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from app.tools import Tool, ToolRegistry
+from auto_mcp.tools import Tool, ToolRegistry
 
 HTTP_METHODS: tuple[str, ...] = ("get", "post", "put", "patch", "delete")
 

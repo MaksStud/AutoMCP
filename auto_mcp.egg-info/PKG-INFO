@@ -1,0 +1,7 @@
+Metadata-Version: 2.4
+Name: auto-mcp
+Version: 0.1.0
+Summary: Run an MCP server from an OpenAPI file
+Requires-Python: >=3.10
+Requires-Dist: pydantic>=2
+Requires-Dist: httpx>=0.28

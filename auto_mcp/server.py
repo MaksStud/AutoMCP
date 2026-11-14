@@ -4,24 +4,36 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-import app.lifecycle  # noqa: F401 — the import only registers the steps
-from app.errors import PARSE_ERROR, build_error
-from app.openapi_loader import OpenAPILoader
-from app.registry import registry
-from app.tools import tool_registry
-from core.config import settings
+import auto_mcp.lifecycle
+from auto_mcp.errors import PARSE_ERROR, build_error
+from auto_mcp.openapi_loader import OpenAPILoader
+from auto_mcp.registry import registry
+from auto_mcp.tools import tool_registry
 
 
 class AutoMCP:
     """MCP server that exposes every operation of an OpenAPI file as a tool."""
 
-    def __init__(self, is_server: bool, openapi_file: str) -> None:
+    def __init__(
+        self,
+        is_server: bool,
+        openapi_file: str,
+        base_url: str = DEFAULT_BASE_URL,
+        host: str = DEFAULT_HOST,
+        port: int = DEFAULT_PORT,
+    ) -> None:
         """
         :param is_server: ``True`` to serve over HTTP, ``False`` to talk over stdin/stdout.
         :param openapi_file: Path to the ``openapi.json`` file.
+        :param base_url: Base URL of the API that the tools call.
+        :param host: Host to listen on in HTTP mode.
+        :param port: Port to listen on in HTTP mode.
         """
         self._is_server = is_server
         self._openapi_file = Path(openapi_file)
+        self._host = host
+        self._port = port
+        api_client.base_url = base_url
 
     def run(self) -> None:
         """Register the tools from the OpenAPI file and start serving requests."""
@@ -53,7 +65,7 @@ class AutoMCP:
                 sys.stdout.flush()
 
     def _run_http(self) -> None:
-        server = ThreadingHTTPServer((settings.host, settings.port), self._build_handler())
+        server = ThreadingHTTPServer((self._host, self._port), self._build_handler())
         server.serve_forever()
 
     def _build_handler(self) -> type[BaseHTTPRequestHandler]:

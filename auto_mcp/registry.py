@@ -1,7 +1,7 @@
 from typing import Any
 
-from app.errors import METHOD_NOT_FOUND, build_error
-from app.lifecycle_meta import Lifecycle
+from auto_mcp.errors import METHOD_NOT_FOUND, build_error
+from auto_mcp.lifecycle_meta import Lifecycle
 
 
 class Registry:

@@ -1,0 +1,16 @@
+pyproject.toml
+auto_mcp/__init__.py
+auto_mcp/api_client.py
+auto_mcp/constants.py
+auto_mcp/errors.py
+auto_mcp/lifecycle.py
+auto_mcp/lifecycle_meta.py
+auto_mcp/openapi_loader.py
+auto_mcp/registry.py
+auto_mcp/server.py
+auto_mcp/tools.py
+auto_mcp.egg-info/PKG-INFO
+auto_mcp.egg-info/SOURCES.txt
+auto_mcp.egg-info/dependency_links.txt
+auto_mcp.egg-info/requires.txt
+auto_mcp.egg-info/top_level.txt

@@ -2,15 +2,13 @@ from typing import Any
 
 import httpx
 
-from app.tools import Tool
-from core.config import settings
+from auto_mcp.tools import Tool
 
 
 class ApiClient:
     """Sends the HTTP request that a tool stands for."""
 
-    def __init__(self, base_url: str) -> None:
-        self._base_url = base_url
+    base_url: str = ""
 
     def call(self, tool: Tool, arguments: dict[str, Any]) -> httpx.Response:
         """
@@ -22,7 +20,7 @@ class ApiClient:
         """
         path_params = self._pick(tool, arguments, "path")
         query_params = self._pick(tool, arguments, "query")
-        url = f"{self._base_url}{tool.path.format(**path_params)}"
+        url = f"{self.base_url}{tool.path.format(**path_params)}"
 
         return httpx.request(tool.method, url, params=query_params, json=arguments.get("body"))
 
@@ -34,4 +32,4 @@ class ApiClient:
         }
 
 
-api_client = ApiClient(settings.base_url)
+api_client = ApiClient()
