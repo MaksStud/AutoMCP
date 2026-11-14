@@ -11,6 +11,9 @@ class Tool(BaseModel):
     name: str
     description: str = ""
     input_schema: dict[str, Any] = Field(alias="inputSchema")
+    method: str = Field(exclude=True)
+    path: str = Field(exclude=True)
+    param_locations: dict[str, str] = Field(exclude=True)
 
 
 class ToolRegistry:
@@ -26,6 +29,15 @@ class ToolRegistry:
         :param tool: The tool to register.
         """
         self._tools[tool.name] = tool
+
+    def get(self, name: str) -> Tool | None:
+        """
+        Find a tool by its name.
+
+        :param name: The tool name.
+        :returns: The tool, or ``None`` if it is not registered.
+        """
+        return self._tools.get(name)
 
     def list_tools(self) -> list[Tool]:
         """

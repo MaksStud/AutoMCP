@@ -31,7 +31,16 @@ class OpenAPILoader:
         name = operation.get("operationId") or re.sub(r"\W+", "_", f"{method}_{url}")
         input_schema = self._build_input_schema(operation)
 
-        return Tool(name=name, description=operation.get("summary", ""), input_schema=input_schema)
+        locations = {param["name"]: param["in"] for param in operation.get("parameters", [])}
+
+        return Tool(
+            name=name,
+            description=operation.get("summary", ""),
+            input_schema=input_schema,
+            method=method,
+            path=url,
+            param_locations=locations,
+        )
 
     def _build_input_schema(self, operation: dict[str, Any]) -> dict[str, Any]:
         parameters = operation.get("parameters", [])

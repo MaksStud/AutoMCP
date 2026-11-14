@@ -7,6 +7,7 @@ class Settings(BaseSettings):
 
     version: str = 'dev v0.1'
     openapi_path: str = 'openapi.json'
+    base_url: str = 'http://localhost:8000'
 
 
 
