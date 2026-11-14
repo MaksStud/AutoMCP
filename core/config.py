@@ -6,6 +6,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file='.env')
 
     version: str = 'dev v0.1'
+    openapi_path: str = 'openapi.json'
 
 
 

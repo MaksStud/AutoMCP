@@ -1,10 +1,14 @@
 import json
 import sys
+from pathlib import Path
 from typing import Any
 
 import app.lifecycle  # noqa: F401 — імпорт потрібен лише для реєстрації кроків
 from app.errors import PARSE_ERROR, build_error
+from app.openapi_loader import OpenAPILoader
 from app.registry import registry
+from app.tools import tool_registry
+from core.config import settings
 
 
 def send(message: dict[str, Any]) -> None:
@@ -21,6 +25,8 @@ def main() -> None:
     """Read requests from stdin and respond to each one, except for 'notification'."""
     sys.stdin.reconfigure(encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8")
+
+    OpenAPILoader(tool_registry).load(Path(settings.openapi_path))
 
     for line in sys.stdin:
         try:
