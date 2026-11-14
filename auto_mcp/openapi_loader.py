@@ -13,6 +13,7 @@ class OpenAPILoader:
 
     def __init__(self, registry: ToolRegistry) -> None:
         self._registry = registry
+        self._spec: dict[str, Any] = {}
 
     def load(self, path: Path) -> None:
         """
@@ -20,14 +21,36 @@ class OpenAPILoader:
 
         :param path: Path to the ``openapi.json`` file.
         """
-        spec = json.loads(path.read_text(encoding="utf-8"))
+        self._spec = json.loads(path.read_text(encoding="utf-8"))
 
-        for url, operations in spec["paths"].items():
+        for url, operations in self._spec["paths"].items():
             for method, operation in operations.items():
                 if method in HTTP_METHODS:
                     self._registry.register(self._build_tool(url, method, operation))
 
+    def _resolve_refs(self, node: Any, seen: tuple[str, ...] = ()) -> Any:
+        if isinstance(node, list):
+            return [self._resolve_refs(item, seen) for item in node]
+        if not isinstance(node, dict):
+            return node
+
+        ref = node.get("$ref")
+        if ref is None:
+            return {key: self._resolve_refs(value, seen) for key, value in node.items()}
+        if ref in seen:
+            return {}
+
+        return self._resolve_refs(self._lookup(ref), (*seen, ref))
+
+    def _lookup(self, ref: str) -> Any:
+        target = self._spec
+        for part in ref.removeprefix("#/").split("/"):
+            target = target[part]
+
+        return target
+
     def _build_tool(self, url: str, method: str, operation: dict[str, Any]) -> Tool:
+        operation = self._resolve_refs(operation)
         name = operation.get("operationId") or re.sub(r"\W+", "_", f"{method}_{url}")
         input_schema = self._build_input_schema(operation)
 
