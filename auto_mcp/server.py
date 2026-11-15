@@ -1,4 +1,5 @@
 import json
+import logging
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -11,6 +12,8 @@ from auto_mcp.errors import PARSE_ERROR, build_error
 from auto_mcp.openapi_loader import OpenAPILoader
 from auto_mcp.registry import registry
 from auto_mcp.tools import tool_registry
+
+logger = logging.getLogger("auto_mcp")
 
 
 class AutoMCP:
@@ -39,7 +42,11 @@ class AutoMCP:
 
     def run(self) -> None:
         """Register the tools from the OpenAPI file and start serving requests."""
+        logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(name)s] %(message)s")
         OpenAPILoader(tool_registry).load(self._openapi_file)
+        tools_count = len(tool_registry.list_tools())
+        logger.info("Loaded %s tools from %s", tools_count, self._openapi_file)
+        logger.info("Calling API at %s", api_client.base_url)
 
         if self._is_server:
             self._run_http()
@@ -57,6 +64,7 @@ class AutoMCP:
         return registry.handle(request)
 
     def _run_stdio(self) -> None:
+        logger.info("MCP server started over stdio")
         sys.stdin.reconfigure(encoding="utf-8")
         sys.stdout.reconfigure(encoding="utf-8")
 
@@ -68,6 +76,7 @@ class AutoMCP:
 
     def _run_http(self) -> None:
         server = ThreadingHTTPServer((self._host, self._port), self._build_handler())
+        logger.info("MCP server started on http://%s:%s", self._host, self._port)
         server.serve_forever()
 
     def _build_handler(self) -> type[BaseHTTPRequestHandler]:
