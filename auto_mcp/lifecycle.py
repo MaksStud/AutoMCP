@@ -1,5 +1,7 @@
 from typing import Any
 
+import httpx
+
 from auto_mcp.api_client import api_client
 from auto_mcp.constants import SERVER_NAME, VERSION
 from auto_mcp.lifecycle_meta import Lifecycle
@@ -46,11 +48,14 @@ class ToolsCall(Lifecycle):
         name = self.params["name"]
         tool = tool_registry.get(name)
         if tool is None:
-            return {"content": [{"type": "text", "text": f"Unknown tool: {name}"}], "isError": True}
+            return self._text_result(f"Unknown tool: {name}", is_error=True)
 
-        response = api_client.call(tool, self.params.get("arguments", {}))
+        try:
+            response = api_client.call(tool, self.params.get("arguments", {}))
+        except httpx.HTTPError as error:
+            return self._text_result(f"API request failed: {error!r}", is_error=True)
 
-        return {
-            "content": [{"type": "text", "text": response.text}],
-            "isError": response.is_error,
-        }
+        return self._text_result(response.text, is_error=response.is_error)
+
+    def _text_result(self, text: str, is_error: bool) -> dict[str, Any]:
+        return {"content": [{"type": "text", "text": text}], "isError": is_error}
