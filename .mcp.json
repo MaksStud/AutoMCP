@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "auto-mcp": {
+      "command": "d:/Stady/LNU/Dyploma/Auto_MCP/.venv/Scripts/python.exe",
+      "args": ["d:/Stady/LNU/Dyploma/Auto_MCP/main.py"]
+    }
+  }
+}
