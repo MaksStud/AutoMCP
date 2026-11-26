@@ -26,6 +26,7 @@ class AutoMCP:
         base_url: str = DEFAULT_BASE_URL,
         host: str = DEFAULT_HOST,
         port: int = DEFAULT_PORT,
+        headers: dict[str, str] | None = None,
     ) -> None:
         """
         :param is_server: ``True`` to serve over HTTP, ``False`` to talk over stdin/stdout.
@@ -33,16 +34,19 @@ class AutoMCP:
         :param base_url: Base URL of the API that the tools call.
         :param host: Host to listen on in HTTP mode.
         :param port: Port to listen on in HTTP mode.
+        :param headers: Headers sent with every API request, e.g. for authorization.
         """
         self._is_server = is_server
         self._openapi_file = Path(openapi_file)
         self._host = host
         self._port = port
         api_client.base_url = base_url
+        api_client.headers = headers if headers is not None else {}
 
     def run(self) -> None:
         """Register the tools from the OpenAPI file and start serving requests."""
         logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(name)s] %(message)s")
+        logging.getLogger("httpx").setLevel(logging.WARNING)
         OpenAPILoader(tool_registry).load(self._openapi_file)
         tools_count = len(tool_registry.list_tools())
         logger.info("Loaded %s tools from %s", tools_count, self._openapi_file)
