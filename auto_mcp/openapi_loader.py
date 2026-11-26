@@ -23,10 +23,13 @@ class OpenAPILoader:
         """
         self._spec = json.loads(path.read_text(encoding="utf-8"))
 
-        for url, operations in self._spec["paths"].items():
-            for method, operation in operations.items():
+        for url, path_item in self._spec["paths"].items():
+            path_parameters = path_item.get("parameters", [])
+            for method, operation in path_item.items():
                 if method in HTTP_METHODS:
-                    self._registry.register(self._build_tool(url, method, operation))
+                    parameters = [*path_parameters, *operation.get("parameters", [])]
+                    tool = self._build_tool(url, method, {**operation, "parameters": parameters})
+                    self._registry.register(tool)
 
     def _resolve_refs(self, node: Any, seen: tuple[str, ...] = ()) -> Any:
         if isinstance(node, list):

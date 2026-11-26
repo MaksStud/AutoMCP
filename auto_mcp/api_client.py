@@ -8,7 +8,9 @@ from auto_mcp.tools import Tool
 class ApiClient:
     """Sends the HTTP request that a tool stands for."""
 
-    base_url: str = ""
+    def __init__(self) -> None:
+        self.base_url: str = ""
+        self.headers: dict[str, str] = {}
 
     def call(self, tool: Tool, arguments: dict[str, Any]) -> httpx.Response:
         """
@@ -20,9 +22,13 @@ class ApiClient:
         """
         path_params = self._pick(tool, arguments, "path")
         query_params = self._pick(tool, arguments, "query")
+        header_params = self._pick(tool, arguments, "header")
+        headers = {**self.headers, **{name: str(value) for name, value in header_params.items()}}
         url = f"{self.base_url}{tool.path.format(**path_params)}"
 
-        return httpx.request(tool.method, url, params=query_params, json=arguments.get("body"))
+        return httpx.request(
+            tool.method, url, params=query_params, headers=headers, json=arguments.get("body")
+        )
 
     def _pick(self, tool: Tool, arguments: dict[str, Any], location: str) -> dict[str, Any]:
         return {
