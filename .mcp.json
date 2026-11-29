@@ -1,8 +1,5 @@
 {
   "mcpServers": {
-    "auto-mcp": {
-      "command": "d:/Stady/LNU/Dyploma/Auto_MCP/.venv/Scripts/python.exe",
-      "args": ["d:/Stady/LNU/Dyploma/Auto_MCP/main.py"]
-    }
+    "auto-mcp-http": { "type": "http", "url": "http://127.0.0.1:8080" }
   }
 }
