@@ -28,7 +28,7 @@ mcp.run()
 
 ## Заплановано
 
-17. [ ] Валідація `arguments` за `inputSchema` перед викликом API
+17. [X] Валідація `arguments` за `inputSchema` перед викликом API
 18. [ ] Зовнішні `$ref` (інші файли / URL)
 19. [ ] Streamable HTTP за специфікацією MCP (SSE) і async: ASGI + Uvicorn
 20. [ ] Не-JSON `requestBody` (form, multipart)

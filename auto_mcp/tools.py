@@ -1,6 +1,8 @@
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
+
+from auto_mcp.validation import ArgumentsValidator
 
 
 class Tool(BaseModel):
@@ -14,6 +16,19 @@ class Tool(BaseModel):
     method: str = Field(exclude=True)
     path: str = Field(exclude=True)
     param_locations: dict[str, str] = Field(exclude=True)
+    _validator: ArgumentsValidator = PrivateAttr()
+
+    def model_post_init(self, __context: Any) -> None:
+        self._validator = ArgumentsValidator(self.input_schema)
+
+    def validate_arguments(self, arguments: Any) -> list[str]:
+        """
+        Check call arguments against this tool's ``inputSchema``.
+
+        :param arguments: Argument values given by the LLM.
+        :returns: One message per problem; empty if the arguments are valid.
+        """
+        return self._validator.validate(arguments)
 
 
 class ToolRegistry:
