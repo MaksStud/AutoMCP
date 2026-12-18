@@ -2,6 +2,7 @@ from typing import Any
 
 # Стандартні коди JSON-RPC 2.0.
 PARSE_ERROR: int = -32700
+INVALID_REQUEST: int = -32600
 METHOD_NOT_FOUND: int = -32601
 
 
