@@ -9,8 +9,8 @@ from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 
 from auto_mcp.constants import SESSION_HEADER
-from auto_mcp.errors import INVALID_REQUEST, build_error
-from auto_mcp.sessions import Session, format_event
+from auto_mcp.protocol.errors import INVALID_REQUEST, build_error
+from auto_mcp.transport.sessions import Session, format_event
 
 Process = Callable[[str], Awaitable[dict[str, Any] | None]]
 SSE_TYPE = "text/event-stream"

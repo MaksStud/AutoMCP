@@ -1,7 +1,7 @@
 import httpx
 
-from auto_mcp.api_client import ApiClient
-from auto_mcp.tools import Tool
+from auto_mcp.openapi.api_client import ApiClient
+from auto_mcp.openapi.tools import Tool
 
 
 def make_tool(locations: dict[str, str], path: str = "/pets/{petId}", content_type: str = "application/json") -> Tool:

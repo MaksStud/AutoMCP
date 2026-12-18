@@ -5,7 +5,7 @@ from urllib.parse import quote
 import httpx
 
 from auto_mcp import constants
-from auto_mcp.tools import Tool
+from auto_mcp.openapi.tools import Tool
 
 
 class ApiClient:

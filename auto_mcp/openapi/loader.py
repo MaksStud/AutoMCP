@@ -12,7 +12,7 @@ from referencing.jsonschema import DRAFT202012
 from referencing.retrieval import to_cached_resource
 
 from auto_mcp.constants import BODY_CONTENT_TYPES, JSON_CONTENT_TYPE, REMOTE_REF_TIMEOUT
-from auto_mcp.tools import Tool, ToolRegistry
+from auto_mcp.openapi.tools import Tool, ToolRegistry
 
 HTTP_METHODS: tuple[str, ...] = ("get", "post", "put", "patch", "delete")
 

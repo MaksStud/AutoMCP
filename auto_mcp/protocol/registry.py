@@ -1,9 +1,9 @@
 from collections.abc import Iterable
 from typing import Any
 
-from auto_mcp.context import ServerContext
-from auto_mcp.errors import METHOD_NOT_FOUND, build_error
-from auto_mcp.lifecycle_meta import Lifecycle
+from auto_mcp.protocol.context import ServerContext
+from auto_mcp.protocol.errors import METHOD_NOT_FOUND, build_error
+from auto_mcp.protocol.step import Lifecycle
 
 
 class Registry:

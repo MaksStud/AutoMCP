@@ -3,9 +3,9 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from auto_mcp.enrich.agent import Enricher
-from auto_mcp.overrides import ToolOverrides, load_overrides
-from auto_mcp.tools import Tool
+from auto_mcp.descriptions.enrich.agent import Enricher
+from auto_mcp.descriptions.overrides import ToolOverrides, load_overrides
+from auto_mcp.openapi.tools import Tool
 
 logger = logging.getLogger("auto_mcp")
 

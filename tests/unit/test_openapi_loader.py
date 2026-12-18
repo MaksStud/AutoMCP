@@ -7,8 +7,8 @@ import httpx
 import pytest
 from referencing.exceptions import Unresolvable
 
-from auto_mcp.openapi_loader import OpenAPILoader
-from auto_mcp.tools import Tool, ToolRegistry
+from auto_mcp.openapi.loader import OpenAPILoader
+from auto_mcp.openapi.tools import Tool, ToolRegistry
 
 WriteJson = Callable[[str, dict[str, Any]], Path]
 OBJECT = {"type": "object", "properties": {"a": {"type": "string"}}}

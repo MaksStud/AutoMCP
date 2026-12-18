@@ -4,8 +4,8 @@ from typing import Any
 import httpx
 
 from auto_mcp.constants import VERSION
-from auto_mcp.lifecycle_meta import Lifecycle
-from auto_mcp.tools import Tool
+from auto_mcp.protocol.step import Lifecycle
+from auto_mcp.openapi.tools import Tool
 
 logger = logging.getLogger("auto_mcp")
 

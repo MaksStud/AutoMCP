@@ -3,10 +3,10 @@ from typing import Any
 import httpx
 from langchain_core.messages import AIMessage, ToolMessage
 
-from auto_mcp.api_client import ApiClient
+from auto_mcp.openapi.api_client import ApiClient
 from auto_mcp.constants import MAX_AGENT_TURNS, MAX_RESPONSE_CHARS
-from auto_mcp.enrich.agent import Enricher
-from auto_mcp.tools import Tool
+from auto_mcp.descriptions.enrich.agent import Enricher
+from auto_mcp.openapi.tools import Tool
 from tests.unit.fakes import FakeModel, call
 
 SCHEMA = {"type": "object", "properties": {"petId": {"type": "integer"}}, "required": ["petId"]}

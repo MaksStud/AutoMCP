@@ -1,7 +1,7 @@
 import pytest
 from jsonschema.exceptions import SchemaError
 
-from auto_mcp.validation import ArgumentsValidator
+from auto_mcp.openapi.validation import ArgumentsValidator
 
 SCHEMA = {
     "type": "object",

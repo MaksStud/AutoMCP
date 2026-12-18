@@ -8,20 +8,21 @@ from typing import Any
 import typer
 import uvicorn
 
-from auto_mcp.api_client import ApiClient
-from auto_mcp.cli import build_app
+from auto_mcp.cli.app import build_app
 from auto_mcp.constants import DEFAULT_BASE_URL, DEFAULT_ENRICH_MODEL, DEFAULT_HOST, DEFAULT_PORT, SERVER_NAME
-from auto_mcp.context import ServerContext
-from auto_mcp.enrich.agent import Enricher
-from auto_mcp.enrich.models import make_model
-from auto_mcp.enrich.runner import run_enrich
-from auto_mcp.errors import PARSE_ERROR, build_error
-from auto_mcp.lifecycle import STEPS
-from auto_mcp.openapi_loader import OpenAPILoader
-from auto_mcp.overrides import OverridesError, apply_overrides, load_overrides
-from auto_mcp.registry import Registry
-from auto_mcp.streamable_http import StreamableHttp
-from auto_mcp.tools import Tool, ToolRegistry
+from auto_mcp.descriptions.enrich.agent import Enricher
+from auto_mcp.descriptions.enrich.models import make_model
+from auto_mcp.descriptions.enrich.runner import run_enrich
+from auto_mcp.descriptions.overrides import OverridesError, apply_overrides, load_overrides
+from auto_mcp.openapi.api_client import ApiClient
+from auto_mcp.openapi.loader import OpenAPILoader
+from auto_mcp.openapi.tools import Tool, ToolRegistry
+from auto_mcp.protocol.context import ServerContext
+from auto_mcp.protocol.errors import PARSE_ERROR, build_error
+from auto_mcp.protocol.registry import Registry
+from auto_mcp.protocol.steps import STEPS
+from auto_mcp.transport.stdio import serve_stdio
+from auto_mcp.transport.streamable_http import StreamableHttp
 
 logger = logging.getLogger("auto_mcp")
 
@@ -200,20 +201,9 @@ class AutoMCP:
         return await self._registry.handle(request, self._context)
 
     def _run_stdio(self) -> None:
+        """Serve over stdin/stdout until stdin closes."""
         logger.info("MCP server started over stdio")
-        asyncio.run(self._serve_stdio())
-
-    async def _serve_stdio(self) -> None:
-        """Read requests line by line from stdin and write the responses to stdout."""
-        sys.stdin.reconfigure(encoding="utf-8")
-        sys.stdout.reconfigure(encoding="utf-8")
-        loop = asyncio.get_running_loop()
-
-        while line := await loop.run_in_executor(None, sys.stdin.readline):
-            response = await self._process(line)
-            if response is not None:
-                sys.stdout.write(json.dumps(response, ensure_ascii=False) + "\n")
-                sys.stdout.flush()
+        asyncio.run(serve_stdio(self._process))
 
     def _run_http(self) -> None:
         logger.info("MCP server started on http://%s:%s", self._host, self._port)

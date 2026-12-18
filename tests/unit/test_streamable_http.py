@@ -5,8 +5,8 @@ from typing import Any
 import pytest
 from starlette.testclient import TestClient
 
-from auto_mcp.sessions import Session
-from auto_mcp.streamable_http import StreamableHttp
+from auto_mcp.transport.sessions import Session
+from auto_mcp.transport.streamable_http import StreamableHttp
 
 HEADERS = {"Content-Type": "application/json"}
 SESSION = "Mcp-Session-Id"
@@ -135,7 +135,7 @@ async def test_session_replays_events_after_last_event_id() -> None:
 
 async def test_session_stream_delivers_new_events_and_keepalives(monkeypatch: pytest.MonkeyPatch) -> None:
     """A waiting stream wakes up for a published event and emits a keep-alive when idle."""
-    monkeypatch.setattr("auto_mcp.sessions.SSE_KEEPALIVE_SECONDS", 0.05)
+    monkeypatch.setattr("auto_mcp.transport.sessions.SSE_KEEPALIVE_SECONDS", 0.05)
     session = Session()
     stream = session.stream(None)
 

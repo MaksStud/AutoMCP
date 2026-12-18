@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from typing import Any
 
-from auto_mcp.context import ServerContext
+from auto_mcp.protocol.context import ServerContext
 
 
 class Lifecycle(ABC):

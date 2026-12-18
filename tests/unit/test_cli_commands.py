@@ -7,8 +7,8 @@ import pytest
 from typer.testing import CliRunner, Result
 
 from auto_mcp import AutoMCP
-from auto_mcp.cli import project_app
-from auto_mcp.overrides import apply_overrides
+from auto_mcp.cli.project import project_app
+from auto_mcp.descriptions.overrides import apply_overrides
 
 WriteJson = Callable[[str, dict[str, Any]], Path]
 PARAMETER = {"name": "petId", "in": "path", "required": True, "schema": {"type": "integer"}}

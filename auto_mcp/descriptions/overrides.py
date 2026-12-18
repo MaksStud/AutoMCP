@@ -4,7 +4,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from auto_mcp.tools import Tool, ToolRegistry
+from auto_mcp.openapi.tools import Tool, ToolRegistry
 
 logger = logging.getLogger("auto_mcp")
 

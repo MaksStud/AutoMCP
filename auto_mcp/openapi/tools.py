@@ -3,7 +3,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
 
 from auto_mcp.constants import JSON_CONTENT_TYPE
-from auto_mcp.validation import ArgumentsValidator
+from auto_mcp.openapi.validation import ArgumentsValidator
 
 
 class Tool(BaseModel):

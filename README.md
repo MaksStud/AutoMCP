@@ -124,10 +124,12 @@ python tests/agent_simulation.py
 
 ## Project structure
 
-- `auto_mcp/server.py` — `AutoMCP` class, transports
-- `auto_mcp/openapi_loader.py` — OpenAPI → tools
-- `auto_mcp/api_client.py` — API calls
-- `auto_mcp/lifecycle.py`, `registry.py`, `tools.py` — MCP steps and registries
+- `auto_mcp/server.py` — `AutoMCP`: puts the parts together
+- `auto_mcp/cli/` — `automcp` commands (`project.py`: `init` and entry point, `commands.py`, `llm_context.py`)
+- `auto_mcp/protocol/` — MCP over JSON-RPC: steps, registry, errors, per-server context
+- `auto_mcp/transport/` — stdio and Streamable HTTP (sessions, SSE)
+- `auto_mcp/openapi/` — spec loader, tools, argument validation, API client
+- `auto_mcp/descriptions/` — description overrides and their LLM generation (`enrich/`)
 
 ## Roadmap
 

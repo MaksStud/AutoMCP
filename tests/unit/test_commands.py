@@ -8,7 +8,7 @@ import pytest
 from typer.testing import CliRunner
 
 from auto_mcp import AutoMCP
-from auto_mcp.cli import main
+from auto_mcp.cli.project import main
 from tests.unit.fakes import FakeModel, call
 
 PARAMETER = {"name": "petId", "in": "path", "required": True, "schema": {"type": "integer"}}

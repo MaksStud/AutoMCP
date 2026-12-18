@@ -6,7 +6,7 @@ from typing import Any
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 
-from auto_mcp.api_client import ApiClient
+from auto_mcp.openapi.api_client import ApiClient
 from auto_mcp.constants import (
     CALL_API_UNAVAILABLE,
     CALL_LIMIT_REACHED,
@@ -17,7 +17,7 @@ from auto_mcp.constants import (
     SUBMIT_REJECTED,
     SUBMIT_TOOL_NAME,
 )
-from auto_mcp.tools import Tool
+from auto_mcp.openapi.tools import Tool
 
 logger = logging.getLogger("auto_mcp")
 

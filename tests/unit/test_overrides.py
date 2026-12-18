@@ -7,8 +7,8 @@ from typing import Any
 import pytest
 
 from auto_mcp import AutoMCP
-from auto_mcp.overrides import OverridesError, apply_overrides, load_overrides
-from auto_mcp.tools import Tool
+from auto_mcp.descriptions.overrides import OverridesError, apply_overrides, load_overrides
+from auto_mcp.openapi.tools import Tool
 
 WriteJson = Callable[[str, dict[str, Any]], Path]
 BODY = {"type": "object", "properties": {"name": {"type": "string"}}}

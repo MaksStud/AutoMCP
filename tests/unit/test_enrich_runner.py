@@ -4,8 +4,8 @@ from typing import Any
 
 import pytest
 
-from auto_mcp.enrich.runner import run_enrich
-from auto_mcp.tools import Tool
+from auto_mcp.descriptions.enrich.runner import run_enrich
+from auto_mcp.openapi.tools import Tool
 
 
 def make_tool(name: str, method: str = "get") -> Tool:

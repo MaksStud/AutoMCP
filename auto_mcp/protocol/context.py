@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
-from auto_mcp.api_client import ApiClient
-from auto_mcp.tools import ToolRegistry
+from auto_mcp.openapi.api_client import ApiClient
+from auto_mcp.openapi.tools import ToolRegistry
 
 
 @dataclass
