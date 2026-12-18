@@ -9,7 +9,7 @@ from auto_mcp.constants import DEFAULT_ENRICH_MODEL
 from auto_mcp.enrich.agent import Enricher
 from auto_mcp.enrich.runner import run_enrich
 from auto_mcp.openapi_loader import OpenAPILoader
-from auto_mcp.tools import ToolRegistry
+from auto_mcp.tools import Tool, ToolRegistry
 
 app = typer.Typer(add_completion=False, help="Improve tool descriptions with an LLM and write them to an overrides file.")
 
@@ -49,6 +49,41 @@ def parse_headers(headers: list[str] | None) -> dict[str, str]:
     return parsed
 
 
+def load_tools(openapi_file: Path, skip_tools: set[str]) -> list[Tool]:
+    """
+    Load the tools of an OpenAPI file and check the ``--skip-tool`` names against them.
+
+    :param openapi_file: The OpenAPI JSON file.
+    :param skip_tools: Names given to ``--skip-tool``.
+    :returns: The tools in file order.
+    :raises typer.BadParameter: if a skipped name is not a tool of the file.
+    """
+    registry = ToolRegistry()
+    OpenAPILoader(registry).load(openapi_file)
+    tools = registry.list_tools()
+
+    unknown = skip_tools - {tool.name for tool in tools}
+    if unknown:
+        raise typer.BadParameter(f"No such tool for --skip-tool: {', '.join(sorted(unknown))}")
+
+    return tools
+
+
+def build_api_client(base_url: str, headers: list[str] | None) -> ApiClient:
+    """
+    Create the client the model's API calls go through.
+
+    :param base_url: Base URL of the API.
+    :param headers: Values of the repeated ``--header`` option.
+    :returns: The configured client.
+    """
+    api_client = ApiClient()
+    api_client.base_url = base_url
+    api_client.headers = parse_headers(headers)
+
+    return api_client
+
+
 @app.command()
 def enrich(
     openapi_file: Annotated[Path, typer.Argument(exists=True, help="OpenAPI JSON file.")],
@@ -62,16 +97,8 @@ def enrich(
     max_calls: Annotated[int, typer.Option(help="API calls the model may make per tool.")] = 3,
 ) -> None:
     """Describe every tool of OPENAPI_FILE and write the result to the overrides file."""
-    registry = ToolRegistry()
-    OpenAPILoader(registry).load(openapi_file)
-    unknown = set(skip_tool or []) - {tool.name for tool in registry.list_tools()}
-    if unknown:
-        raise typer.BadParameter(f"No such tool for --skip-tool: {', '.join(sorted(unknown))}")
-
-    api_client = ApiClient()
-    api_client.base_url = base_url
-    api_client.headers = parse_headers(header)
-    enricher = Enricher(make_model(model), api_client, max_calls)
+    tools = load_tools(openapi_file, set(skip_tool or []))
+    enricher = Enricher(make_model(model), build_api_client(base_url, header), max_calls)
     methods = {method.lower() for method in allow_method or []}
 
-    asyncio.run(run_enrich(registry.list_tools(), enricher, out, methods, set(skip_tool or []), refresh))
+    asyncio.run(run_enrich(tools, enricher, out, methods, set(skip_tool or []), refresh))

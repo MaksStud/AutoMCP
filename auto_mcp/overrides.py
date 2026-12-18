@@ -3,7 +3,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from auto_mcp.tools import ToolRegistry
+from auto_mcp.tools import Tool, ToolRegistry
 
 logger = logging.getLogger("auto_mcp")
 
@@ -49,18 +49,29 @@ def apply_overrides(registry: ToolRegistry, overrides: ToolOverrides) -> None:
             logger.warning("Override for unknown tool %s skipped", name)
             continue
 
-        if "description" in entry:
-            if _is_text(entry["description"]):
-                tool.description = entry["description"]
-            else:
-                logger.warning("Override for %s description skipped: it must be a non-empty string", name)
+        _apply_entry(tool, entry)
 
-        parameters = entry.get("parameters", {})
-        if not isinstance(parameters, dict):
-            logger.warning("Override parameters of %s skipped: they must be an object", name)
-            continue
-        for path, text in parameters.items():
-            _set_parameter(tool.input_schema, path, text, f"{name} parameter {path}")
+
+def _apply_entry(tool: Tool, entry: dict[str, Any]) -> None:
+    """
+    Apply the override entry of one tool.
+
+    :param tool: The tool to update in place.
+    :param entry: ``{"description": str, "parameters": {dotted path: str}}``; malformed parts are skipped with a warning.
+    """
+    if "description" in entry:
+        if _is_text(entry["description"]):
+            tool.description = entry["description"]
+        else:
+            logger.warning("Override for %s description skipped: it must be a non-empty string", tool.name)
+
+    parameters = entry.get("parameters", {})
+    if not isinstance(parameters, dict):
+        logger.warning("Override parameters of %s skipped: they must be an object", tool.name)
+        return
+
+    for path, text in parameters.items():
+        _set_parameter(tool.input_schema, path, text, f"{tool.name} parameter {path}")
 
 
 def _set_parameter(schema: dict[str, Any], path: str, text: Any, label: str) -> None:

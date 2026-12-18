@@ -1,12 +1,13 @@
 import json
 import logging
+from dataclasses import dataclass
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 
 from auto_mcp.api_client import ApiClient
-from auto_mcp.constants import INSTRUCTIONS, MAX_AGENT_TURNS, MAX_RESPONSE_CHARS, REMINDER, SUBMIT_REJECTED
+from auto_mcp.constants import CALL_API_UNAVAILABLE, CALL_LIMIT_REACHED, INSTRUCTIONS, MAX_AGENT_TURNS, MAX_RESPONSE_CHARS, REMINDER, SUBMIT_REJECTED
 from auto_mcp.tools import Tool
 
 logger = logging.getLogger("auto_mcp")
@@ -23,6 +24,16 @@ SUBMIT_TOOL: dict[str, Any] = {
         "required": ["description"],
     },
 }
+
+
+@dataclass
+class Run:
+    """The state of the agent loop for one tool."""
+
+    tool: Tool
+    may_call: bool
+    calls_left: int
+    messages: list[BaseMessage]
 
 
 class Enricher:
@@ -47,31 +58,58 @@ class Enricher:
         :returns: ``{"description": str, "parameters": {path: str}}``, or ``None`` if the model never submitted.
         """
         bound = self._model.bind_tools(self._offered_tools(tool, may_call))
-        messages: list[BaseMessage] = [SystemMessage(INSTRUCTIONS), HumanMessage(self._brief(tool))]
-        calls_made = 0
+        run = Run(tool, may_call, self._max_calls, [SystemMessage(INSTRUCTIONS), HumanMessage(self._brief(tool))])
 
         for _ in range(MAX_AGENT_TURNS):
-            reply: AIMessage = await bound.ainvoke(messages)
-            messages.append(reply)
-            if not reply.tool_calls:
-                messages.append(HumanMessage(REMINDER))
-                continue
+            reply: AIMessage = await bound.ainvoke(run.messages)
+            run.messages.append(reply)
 
-            for requested in reply.tool_calls:
-                if requested["name"] == "submit":
-                    submission = self._parse_submission(requested["args"])
-                    if submission is not None:
-                        return submission
-                    messages.append(ToolMessage(content=SUBMIT_REJECTED, tool_call_id=requested["id"]))
-                    continue
-                over_limit = calls_made >= self._max_calls
-                calls_made += 1
-                text = await self._answer_call(tool, requested["args"], may_call, over_limit)
-                messages.append(ToolMessage(content=text, tool_call_id=requested["id"]))
+            submission = await self._handle_reply(run, reply)
+            if submission is not None:
+                return submission
 
         logger.warning("Model did not submit descriptions for %s", tool.name)
 
         return None
+
+    async def _handle_reply(self, run: Run, reply: AIMessage) -> dict[str, Any] | None:
+        """
+        React to one model reply: answer its tool calls, or remind it to submit.
+
+        :param run: The state of the loop; its messages receive the answers.
+        :param reply: The model's reply.
+        :returns: The accepted submission, or ``None`` if the loop goes on.
+        """
+        if not reply.tool_calls:
+            run.messages.append(HumanMessage(REMINDER))
+            return None
+
+        for requested in reply.tool_calls:
+            submission = await self._handle_request(run, requested)
+            if submission is not None:
+                return submission
+
+        return None
+
+    async def _handle_request(self, run: Run, requested: dict[str, Any]) -> dict[str, Any] | None:
+        """
+        Run one tool call of the model and put the answer into the conversation.
+
+        :param run: The state of the loop.
+        :param requested: The tool call: ``name``, ``args`` and ``id``.
+        :returns: The accepted submission if this was a valid ``submit``, otherwise ``None``.
+        """
+        if requested["name"] == "submit":
+            submission = self._parse_submission(requested["args"])
+            answer = None if submission is not None else SUBMIT_REJECTED
+        else:
+            submission = None
+            answer = await self._answer_call(run, requested["args"])
+
+        if answer is not None:
+            run.messages.append(ToolMessage(content=answer, tool_call_id=requested["id"]))
+
+        return submission
 
     def _offered_tools(self, tool: Tool, may_call: bool) -> list[dict[str, Any]]:
         """
@@ -129,25 +167,34 @@ class Enricher:
 
         return {path: text for path, text in unwrapped.items() if isinstance(text, str) and text.strip()}
 
-    async def _answer_call(self, tool: Tool, arguments: dict[str, Any], may_call: bool, over_limit: bool) -> str:
+    async def _answer_call(self, run: Run, arguments: dict[str, Any]) -> str:
         """
         Run one ``call_api`` request of the model.
 
-        :param tool: The tool whose operation is called.
+        :param run: The state of the loop; its call budget is used up by the request.
         :param arguments: Arguments chosen by the model.
-        :param may_call: Whether calling is allowed.
-        :param over_limit: Whether the per-tool call limit is already used up.
         :returns: The text to show the model: the response, or the reason nothing was sent.
         """
-        if not may_call:
-            return "call_api is not available for this tool; call submit."
-        if over_limit:
-            return "Call limit reached; call submit now."
+        if not run.may_call:
+            return CALL_API_UNAVAILABLE
+        if run.calls_left <= 0:
+            return CALL_LIMIT_REACHED
+        run.calls_left -= 1
 
-        problems = tool.validate_arguments(arguments)
+        problems = run.tool.validate_arguments(arguments)
         if problems:
             return "Invalid arguments:\n" + "\n".join(problems)
 
+        return await self._send(run.tool, arguments)
+
+    async def _send(self, tool: Tool, arguments: dict[str, Any]) -> str:
+        """
+        Call the API and render the outcome for the model.
+
+        :param tool: The tool whose operation is called.
+        :param arguments: Validated arguments.
+        :returns: The status and the truncated body, or the error text if the request failed.
+        """
         try:
             response = await self._api_client.call(tool, arguments)
         except Exception as error:  # the model picks arbitrary arguments, so any failure must go back to it
