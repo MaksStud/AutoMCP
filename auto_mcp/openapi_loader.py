@@ -11,7 +11,7 @@ from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 from referencing.retrieval import to_cached_resource
 
-from auto_mcp.constants import REMOTE_REF_TIMEOUT
+from auto_mcp.constants import BODY_CONTENT_TYPES, JSON_CONTENT_TYPE, REMOTE_REF_TIMEOUT
 from auto_mcp.tools import Tool, ToolRegistry
 
 HTTP_METHODS: tuple[str, ...] = ("get", "post", "put", "patch", "delete")
@@ -115,6 +115,7 @@ class OpenAPILoader:
         input_schema = self._build_input_schema(operation)
 
         locations = {param["name"]: param["in"] for param in operation.get("parameters", [])}
+        body_content_type, _ = self._pick_body(operation.get("requestBody", {}))
 
         return Tool(
             name=name,
@@ -123,6 +124,7 @@ class OpenAPILoader:
             method=method,
             path=url,
             param_locations=locations,
+            body_content_type=body_content_type,
         )
 
     def _build_input_schema(self, operation: dict[str, Any]) -> dict[str, Any]:
@@ -131,10 +133,25 @@ class OpenAPILoader:
         required = [param["name"] for param in parameters if param.get("required")]
 
         request_body = operation.get("requestBody", {})
-        body_schema = request_body.get("content", {}).get("application/json", {}).get("schema")
+        _, body_schema = self._pick_body(request_body)
         if body_schema is not None:
             properties["body"] = body_schema
             if request_body.get("required"):
                 required.append("body")
 
         return {"type": "object", "properties": properties, "required": required}
+
+    def _pick_body(self, request_body: dict[str, Any]) -> tuple[str, dict[str, Any] | None]:
+        """
+        Choose the content type the tool sends its body in.
+
+        :param request_body: The resolved ``requestBody`` object of an operation.
+        :returns: The first supported content type of the operation with its schema, or JSON with ``None``
+            if the operation has no supported body.
+        """
+        content = request_body.get("content", {})
+        for content_type in BODY_CONTENT_TYPES:
+            if content_type in content:
+                return content_type, content[content_type].get("schema")
+
+        return JSON_CONTENT_TYPE, None

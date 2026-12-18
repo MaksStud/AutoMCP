@@ -2,6 +2,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
 
+from auto_mcp.constants import JSON_CONTENT_TYPE
 from auto_mcp.validation import ArgumentsValidator
 
 
@@ -16,6 +17,7 @@ class Tool(BaseModel):
     method: str = Field(exclude=True)
     path: str = Field(exclude=True)
     param_locations: dict[str, str] = Field(exclude=True)
+    body_content_type: str = Field(default=JSON_CONTENT_TYPE, exclude=True)
     _validator: ArgumentsValidator = PrivateAttr()
 
     def model_post_init(self, __context: Any) -> None:
