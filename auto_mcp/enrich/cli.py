@@ -40,7 +40,9 @@ def parse_headers(headers: list[str] | None) -> dict[str, str]:
     :raises typer.BadParameter: if an item has no ``=``.
     """
     parsed: dict[str, str] = {}
-    for header in headers or []:
+    items = headers or []
+
+    for header in items:
         name, separator, value = header.partition("=")
         if not separator:
             raise typer.BadParameter(f"Expected K=V, got {header!r}")
@@ -99,6 +101,7 @@ def enrich(
     """Describe every tool of OPENAPI_FILE and write the result to the overrides file."""
     tools = load_tools(openapi_file, set(skip_tool or []))
     enricher = Enricher(make_model(model), build_api_client(base_url, header), max_calls)
-    methods = {method.lower() for method in allow_method or []}
+    allowed = allow_method or []
+    methods = {method.lower() for method in allowed}
 
     asyncio.run(run_enrich(tools, enricher, out, methods, set(skip_tool or []), refresh))

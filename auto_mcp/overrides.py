@@ -1,5 +1,6 @@
 import json
 import logging
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -28,10 +29,20 @@ def load_overrides(path: Path) -> ToolOverrides:
         raise OverridesError(f"Cannot read overrides file {path}: {error}") from error
 
     tools = document.get("tools") if isinstance(document, dict) else None
-    if not isinstance(tools, dict) or not all(isinstance(entry, dict) for entry in tools.values()):
+    if not isinstance(tools, dict) or not _all_objects(tools.values()):
         raise OverridesError(f'Overrides file {path} must look like {{"tools": {{"<tool>": {{...}}}}}}')
 
     return tools
+
+
+def _all_objects(values: Iterable[Any]) -> bool:
+    """
+    Check that every value is a JSON object.
+
+    :param values: The values to check.
+    :returns: ``True`` if all of them are dicts.
+    """
+    return all(isinstance(value, dict) for value in values)
 
 
 def apply_overrides(registry: ToolRegistry, overrides: ToolOverrides) -> None:
@@ -43,7 +54,9 @@ def apply_overrides(registry: ToolRegistry, overrides: ToolOverrides) -> None:
     :param registry: The tools to update in place.
     :param overrides: Tool name -> ``{"description": str, "parameters": {dotted path: str}}``.
     """
-    for name, entry in overrides.items():
+    entries = overrides.items()
+
+    for name, entry in entries:
         tool = registry.get(name)
         if tool is None:
             logger.warning("Override for unknown tool %s skipped", name)
@@ -70,7 +83,9 @@ def _apply_entry(tool: Tool, entry: dict[str, Any]) -> None:
         logger.warning("Override parameters of %s skipped: they must be an object", tool.name)
         return
 
-    for path, text in parameters.items():
+    descriptions = parameters.items()
+
+    for path, text in descriptions:
         _set_parameter(tool.input_schema, path, text, f"{tool.name} parameter {path}")
 
 
@@ -84,7 +99,9 @@ def _set_parameter(schema: dict[str, Any], path: str, text: Any, label: str) -> 
     :param label: What the override is for, used in warnings.
     """
     node: Any = schema
-    for part in path.split("."):
+    parts = path.split(".")
+
+    for part in parts:
         node = _child(node, part)
 
     if not isinstance(node, dict):

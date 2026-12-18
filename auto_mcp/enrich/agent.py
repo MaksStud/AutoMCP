@@ -7,13 +7,22 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 
 from auto_mcp.api_client import ApiClient
-from auto_mcp.constants import CALL_API_UNAVAILABLE, CALL_LIMIT_REACHED, INSTRUCTIONS, MAX_AGENT_TURNS, MAX_RESPONSE_CHARS, REMINDER, SUBMIT_REJECTED
+from auto_mcp.constants import (
+    CALL_API_UNAVAILABLE,
+    CALL_LIMIT_REACHED,
+    INSTRUCTIONS,
+    MAX_AGENT_TURNS,
+    MAX_RESPONSE_CHARS,
+    REMINDER,
+    SUBMIT_REJECTED,
+    SUBMIT_TOOL_NAME,
+)
 from auto_mcp.tools import Tool
 
 logger = logging.getLogger("auto_mcp")
 
 SUBMIT_TOOL: dict[str, Any] = {
-    "name": "submit",
+    "name": SUBMIT_TOOL_NAME,
     "description": "Submit the final descriptions. Ends the task.",
     "parameters": {
         "type": "object",
@@ -60,7 +69,9 @@ class Enricher:
         bound = self._model.bind_tools(self._offered_tools(tool, may_call))
         run = Run(tool, may_call, self._max_calls, [SystemMessage(INSTRUCTIONS), HumanMessage(self._brief(tool))])
 
-        for _ in range(MAX_AGENT_TURNS):
+        turns = range(MAX_AGENT_TURNS)
+
+        for _ in turns:
             reply: AIMessage = await bound.ainvoke(run.messages)
             run.messages.append(reply)
 
@@ -99,7 +110,7 @@ class Enricher:
         :param requested: The tool call: ``name``, ``args`` and ``id``.
         :returns: The accepted submission if this was a valid ``submit``, otherwise ``None``.
         """
-        if requested["name"] == "submit":
+        if requested["name"] == SUBMIT_TOOL_NAME:
             submission = self._parse_submission(requested["args"])
             answer = None if submission is not None else SUBMIT_REJECTED
         else:
@@ -163,9 +174,11 @@ class Enricher:
         if not isinstance(raw, dict):
             return {}
 
-        unwrapped = {path: value.get("description") if isinstance(value, dict) else value for path, value in raw.items()}
+        entries = raw.items()
+        texts = {path: value.get("description") if isinstance(value, dict) else value for path, value in entries}
+        usable = texts.items()
 
-        return {path: text for path, text in unwrapped.items() if isinstance(text, str) and text.strip()}
+        return {path: text for path, text in usable if isinstance(text, str) and text.strip()}
 
     async def _answer_call(self, run: Run, arguments: dict[str, Any]) -> str:
         """
@@ -183,7 +196,8 @@ class Enricher:
 
         problems = run.tool.validate_arguments(arguments)
         if problems:
-            return "Invalid arguments:\n" + "\n".join(problems)
+            details = "\n".join(problems)
+            return f"Invalid arguments:\n{details}"
 
         return await self._send(run.tool, arguments)
 
