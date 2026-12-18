@@ -45,7 +45,7 @@ def _all_objects(values: Iterable[Any]) -> bool:
     return all(isinstance(value, dict) for value in values)
 
 
-def apply_overrides(registry: ToolRegistry, overrides: ToolOverrides) -> None:
+def apply_overrides(registry: ToolRegistry, overrides: ToolOverrides) -> list[str]:
     """
     Replace tool and parameter descriptions with the ones from the overrides.
 
@@ -53,50 +53,63 @@ def apply_overrides(registry: ToolRegistry, overrides: ToolOverrides) -> None:
 
     :param registry: The tools to update in place.
     :param overrides: Tool name -> ``{"description": str, "parameters": {dotted path: str}}``.
+    :returns: One message per skipped entry; empty if everything applied.
     """
+    problems: list[str] = []
     entries = overrides.items()
 
     for name, entry in entries:
         tool = registry.get(name)
         if tool is None:
-            logger.warning("Override for unknown tool %s skipped", name)
-            continue
+            problems.append(f"Override for unknown tool {name} skipped")
+        else:
+            problems.extend(_apply_entry(tool, entry))
 
-        _apply_entry(tool, entry)
+    for problem in problems:
+        logger.warning(problem)
+
+    return problems
 
 
-def _apply_entry(tool: Tool, entry: dict[str, Any]) -> None:
+def _apply_entry(tool: Tool, entry: dict[str, Any]) -> list[str]:
     """
     Apply the override entry of one tool.
 
     :param tool: The tool to update in place.
-    :param entry: ``{"description": str, "parameters": {dotted path: str}}``; malformed parts are skipped with a warning.
+    :param entry: ``{"description": str, "parameters": {dotted path: str}}``.
+    :returns: One message per malformed part that was skipped.
     """
+    problems: list[str] = []
+
     if "description" in entry:
         if _is_text(entry["description"]):
             tool.description = entry["description"]
         else:
-            logger.warning("Override for %s description skipped: it must be a non-empty string", tool.name)
+            problems.append(f"Override for {tool.name} description skipped: it must be a non-empty string")
 
     parameters = entry.get("parameters", {})
     if not isinstance(parameters, dict):
-        logger.warning("Override parameters of %s skipped: they must be an object", tool.name)
-        return
+        return [*problems, f"Override parameters of {tool.name} skipped: they must be an object"]
 
     descriptions = parameters.items()
 
     for path, text in descriptions:
-        _set_parameter(tool.input_schema, path, text, f"{tool.name} parameter {path}")
+        problem = _set_parameter(tool.input_schema, path, text, f"{tool.name} parameter {path}")
+        if problem is not None:
+            problems.append(problem)
+
+    return problems
 
 
-def _set_parameter(schema: dict[str, Any], path: str, text: Any, label: str) -> None:
+def _set_parameter(schema: dict[str, Any], path: str, text: Any, label: str) -> str | None:
     """
     Set the description of the schema property addressed by a dotted path.
 
     :param schema: The tool's ``inputSchema``, updated in place.
     :param path: Property names joined by dots, e.g. ``body.name``; array schemas are entered through ``items``.
     :param text: The new description.
-    :param label: What the override is for, used in warnings.
+    :param label: What the override is for, used in the message.
+    :returns: Why the override was skipped, or ``None`` if it was applied.
     """
     node: Any = schema
     parts = path.split(".")
@@ -105,11 +118,13 @@ def _set_parameter(schema: dict[str, Any], path: str, text: Any, label: str) -> 
         node = _child(node, part)
 
     if not isinstance(node, dict):
-        logger.warning("Override for %s skipped: no such property", label)
-    elif not _is_text(text):
-        logger.warning("Override for %s skipped: it must be a non-empty string", label)
-    else:
-        node["description"] = text
+        return f"Override for {label} skipped: no such property"
+    if not _is_text(text):
+        return f"Override for {label} skipped: it must be a non-empty string"
+
+    node["description"] = text
+
+    return None
 
 
 def _child(node: Any, name: str) -> Any:
