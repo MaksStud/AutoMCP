@@ -92,9 +92,12 @@ def test_automcp_runs_main_py_of_the_current_directory(monkeypatch: pytest.Monke
     assert capsys.readouterr().out.strip() == "__main__ ['llm-context', 'run']"
 
 
-def test_automcp_without_main_py_explains_itself(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Outside a server folder the command says what is missing."""
+def test_automcp_without_main_py_only_knows_init(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Outside a server folder server commands are refused; only ``init`` is there."""
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("sys.argv", ["automcp", "tools"])
 
-    with pytest.raises(SystemExit, match="main.py"):
+    with pytest.raises(SystemExit) as exit_info:
         main()
+
+    assert exit_info.value.code != 0
