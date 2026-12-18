@@ -19,7 +19,7 @@ and their parameters into a file. The server applies that file on top of the Ope
 
 ## Anti-goals
 - The command must never change data in the target API by accident.
-- A bad or stale overrides file must not break the server.
+- A stale overrides file (entries for tools or parameters that no longer exist) must not break the server.
 
 ## Constraints
 - New dependency: Anthropic SDK, installed as an optional extra (`pip install auto-mcp[enrich]`);
@@ -33,7 +33,7 @@ and their parameters into a file. The server applies that file on top of the Ope
   called against a production API every start.
 
 ## Design
-**Command:** `python -m auto_mcp.enrich openapi.json --base-url URL [--header K=V] [--out overrides.json] [--model ID] [--allow-method put ...]`
+**Command:** `python -m auto_mcp.enrich openapi.json --base-url URL [--header K=V] [--out overrides.json] [--model ID] [--allow-method put ...] [--skip-tool NAME ...]`
 
 **Per tool, the enricher runs a short agent loop** with the Claude API:
 1. Input to the model: the tool's name, method, path, current description, `inputSchema`.
@@ -41,7 +41,9 @@ and their parameters into a file. The server applies that file on top of the Ope
    `ApiClient`, with a small call limit per tool (default 3) and truncated responses.
 3. Tools with any other method are never called unless named with `--allow-method`; they are only
    described from the spec.
-4. The model returns structured output: improved `description` for the tool and one for each
+4. `--skip-tool` excludes a tool from calling even if it is a `get` (for GET endpoints that mutate
+   data or cost money); it is then described from the spec only. This is the user's responsibility.
+5. The model returns structured output: improved `description` for the tool and one for each
    parameter (including nested body fields as a flat dotted path).
 
 **`overrides.json` format:**
@@ -49,17 +51,20 @@ and their parameters into a file. The server applies that file on top of the Ope
 {"tools": {"getPetById": {"description": "...", "parameters": {"petId": "...", "body.name": "..."}}}}
 ```
 Keyed by tool name. Existing entries are kept unless `--refresh` is passed, so reruns are cheap and
-edits by hand survive.
+edits by hand survive. `--refresh` regenerates every tool and discards hand edits.
 
 **Applying overrides:** `OpenAPILoader` (or a small step after it) sets `Tool.description` and writes
-parameter descriptions into `inputSchema` properties as `description`. Unknown tool names in the file
-are ignored with a warning. Invalid JSON in the file is a clear startup error.
+parameter descriptions into `inputSchema` properties as `description`. Entries that match no tool or
+parameter, or have a non-string description, are skipped with a warning (stale file). A missing or
+unparseable file, or a wrong top-level shape, is a clear startup error (fail fast).
 
 **Code layout:** new `auto_mcp/enrich/` package (CLI, agent loop, overrides model); `AutoMCP` and the
 loader only gain the `descriptions` option and the apply step.
 
+**Packaging:** add the `[enrich]` extra and the `auto_mcp.enrich` package to `pyproject.toml`.
+
 **Tests:** offline. The Claude client is injected, so tests use a fake; the API uses `MockTransport`.
-Cover: unsafe methods are not called, call limit, overrides applied, merge with existing file,
+Cover: unsafe methods and `--skip-tool` tools are not called, call limit, overrides applied, merge with existing file,
 bad file handling.
 
 ## Left to the builder
