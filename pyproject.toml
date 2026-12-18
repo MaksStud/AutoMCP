@@ -7,7 +7,7 @@ name = "auto-mcp"
 version = "0.1.0"
 description = "Run an MCP server from an OpenAPI file"
 requires-python = ">=3.10"
-dependencies = ["pydantic>=2", "httpx>=0.28", "jsonschema>=4", "referencing>=0.30"]
+dependencies = ["pydantic>=2", "httpx>=0.28", "jsonschema>=4", "referencing>=0.30", "starlette>=0.40", "uvicorn>=0.30"]
 
 [tool.setuptools]
 packages = ["auto_mcp"]

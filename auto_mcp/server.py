@@ -1,9 +1,11 @@
+import asyncio
 import json
 import logging
 import sys
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+
+import uvicorn
 
 import auto_mcp.lifecycle
 from auto_mcp.lifecycle import Initialize
@@ -12,6 +14,7 @@ from auto_mcp.constants import DEFAULT_BASE_URL, DEFAULT_HOST, DEFAULT_PORT
 from auto_mcp.errors import PARSE_ERROR, build_error
 from auto_mcp.openapi_loader import OpenAPILoader
 from auto_mcp.registry import registry
+from auto_mcp.streamable_http import StreamableHttp
 from auto_mcp.tools import tool_registry
 
 logger = logging.getLogger("auto_mcp")
@@ -63,7 +66,13 @@ class AutoMCP:
         else:
             self._run_stdio()
 
-    def _process(self, raw_message: str) -> dict[str, Any] | None:
+    async def _process(self, raw_message: str) -> dict[str, Any] | None:
+        """
+        Handle one raw JSON-RPC message.
+
+        :param raw_message: The message text received from the client.
+        :returns: The response, or ``None`` for a notification.
+        """
         try:
             request = json.loads(raw_message)
         except json.JSONDecodeError:
@@ -71,42 +80,25 @@ class AutoMCP:
         if "id" not in request:
             return None
 
-        return registry.handle(request)
+        return await registry.handle(request)
 
     def _run_stdio(self) -> None:
         logger.info("MCP server started over stdio")
+        asyncio.run(self._serve_stdio())
+
+    async def _serve_stdio(self) -> None:
+        """Read requests line by line from stdin and write the responses to stdout."""
         sys.stdin.reconfigure(encoding="utf-8")
         sys.stdout.reconfigure(encoding="utf-8")
+        loop = asyncio.get_running_loop()
 
-        for line in sys.stdin:
-            response = self._process(line)
+        while line := await loop.run_in_executor(None, sys.stdin.readline):
+            response = await self._process(line)
             if response is not None:
                 sys.stdout.write(json.dumps(response, ensure_ascii=False) + "\n")
                 sys.stdout.flush()
 
     def _run_http(self) -> None:
-        server = ThreadingHTTPServer((self._host, self._port), self._build_handler())
         logger.info("MCP server started on http://%s:%s", self._host, self._port)
-        server.serve_forever()
-
-    def _build_handler(self) -> type[BaseHTTPRequestHandler]:
-        process = self._process
-
-        class Handler(BaseHTTPRequestHandler):
-            def do_POST(self) -> None:
-                length = int(self.headers.get("Content-Length", 0))
-                response = process(self.rfile.read(length).decode("utf-8"))
-
-                if response is None:
-                    self.send_response(202)
-                    self.end_headers()
-                    return
-
-                body = json.dumps(response, ensure_ascii=False).encode("utf-8")
-                self.send_response(200)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-
-        return Handler
+        app = StreamableHttp(self._process).app
+        uvicorn.run(app, host=self._host, port=self._port, log_level="warning")

@@ -20,7 +20,7 @@ class Registry:
         self._steps[step.method] = step
         return step
 
-    def handle(self, request: dict[str, Any]) -> dict[str, Any]:
+    async def handle(self, request: dict[str, Any]) -> dict[str, Any]:
         """
         Find the step for the ``method`` request and return its response.
 
@@ -31,7 +31,7 @@ class Registry:
         step = self._steps.get(method)
         if step is None:
             return build_error(request["id"], METHOD_NOT_FOUND, f"Method not found: {method}")
-        return step(request).to_dict()
+        return await step(request).to_dict()
 
 
 registry = Registry()

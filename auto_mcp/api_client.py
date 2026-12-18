@@ -12,7 +12,7 @@ class ApiClient:
         self.base_url: str = ""
         self.headers: dict[str, str] = {}
 
-    def call(self, tool: Tool, arguments: dict[str, Any]) -> httpx.Response:
+    async def call(self, tool: Tool, arguments: dict[str, Any]) -> httpx.Response:
         """
         Perform the API request described by a tool.
 
@@ -26,9 +26,10 @@ class ApiClient:
         headers = {**self.headers, **{name: str(value) for name, value in header_params.items()}}
         url = f"{self.base_url}{tool.path.format(**path_params)}"
 
-        return httpx.request(
-            tool.method, url, params=query_params, headers=headers, json=arguments.get("body")
-        )
+        async with httpx.AsyncClient() as client:
+            return await client.request(
+                tool.method, url, params=query_params, headers=headers, json=arguments.get("body")
+            )
 
     def _pick(self, tool: Tool, arguments: dict[str, Any], location: str) -> dict[str, Any]:
         return {

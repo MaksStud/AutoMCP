@@ -17,7 +17,7 @@ class Initialize(Lifecycle):
     method = "initialize"
     server_name: str = SERVER_NAME
 
-    def build_result(self) -> dict[str, Any]:
+    async def build_result(self) -> dict[str, Any]:
         return {
             "protocolVersion": self.params["protocolVersion"],
             "capabilities": {"tools": {}},
@@ -29,7 +29,7 @@ class Initialize(Lifecycle):
 class Ping(Lifecycle):
     method = "ping"
 
-    def build_result(self) -> dict[str, Any]:
+    async def build_result(self) -> dict[str, Any]:
         return {}
 
 
@@ -38,7 +38,7 @@ class Ping(Lifecycle):
 class ToolsList(Lifecycle):
     method = "tools/list"
 
-    def build_result(self) -> dict[str, Any]:
+    async def build_result(self) -> dict[str, Any]:
         tools = tool_registry.list_tools()
 
         return {"tools": [tool.model_dump(by_alias=True) for tool in tools]}
@@ -48,7 +48,7 @@ class ToolsList(Lifecycle):
 class ToolsCall(Lifecycle):
     method = "tools/call"
 
-    def build_result(self) -> dict[str, Any]:
+    async def build_result(self) -> dict[str, Any]:
         """
         Validate the arguments of a tool call and run it against the API.
 
@@ -67,7 +67,7 @@ class ToolsCall(Lifecycle):
         if problems:
             return self._invalid_arguments(name, problems)
 
-        return self._call_api(tool, arguments)
+        return await self._call_api(tool, arguments)
 
     def _unknown_tool(self, name: str) -> dict[str, Any]:
         """
@@ -93,7 +93,7 @@ class ToolsCall(Lifecycle):
 
         return self._text_result(f"Invalid arguments:\n{details}", is_error=True)
 
-    def _call_api(self, tool: Tool, arguments: dict[str, Any]) -> dict[str, Any]:
+    async def _call_api(self, tool: Tool, arguments: dict[str, Any]) -> dict[str, Any]:
         """
         Call the API for a tool and wrap the response.
 
@@ -103,7 +103,7 @@ class ToolsCall(Lifecycle):
             the API answered with an error status.
         """
         try:
-            response = api_client.call(tool, arguments)
+            response = await api_client.call(tool, arguments)
         except httpx.HTTPError as error:
             logger.error("Tool %s failed: %r", tool.name, error)
             return self._text_result(f"API request failed: {error!r}", is_error=True)
