@@ -129,13 +129,17 @@ def _set_parameter(schema: dict[str, Any], path: str, text: Any, label: str) -> 
 
 def _child(node: Any, name: str) -> Any:
     """
-    Find a property of a schema, looking through array ``items``.
+    Find a property of a schema, looking through array ``items`` (named explicitly or not).
 
     :param node: A schema (or anything a malformed spec put in its place).
     :param name: The property name.
     :returns: The property schema, or ``None`` if there is none.
     """
-    if isinstance(node, dict) and "properties" not in node and "items" in node:
+    if not isinstance(node, dict):
+        return None
+    if name == "items" and "items" in node:
+        return node["items"]
+    if "properties" not in node and "items" in node:
         node = node["items"]
 
     return node.get("properties", {}).get(name) if isinstance(node, dict) else None

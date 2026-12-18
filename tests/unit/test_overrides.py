@@ -152,3 +152,15 @@ def test_path_descends_into_array_items(make_server: Callable[..., AutoMCP]) -> 
 
     items = tool_of(server).input_schema["properties"]["body"]["items"]
     assert items["properties"]["name"]["description"] == "Item name"
+
+
+def test_path_may_name_array_items_explicitly(make_server: Callable[..., AutoMCP]) -> None:
+    """``body.items.name`` works as well as ``body.name`` for an array body."""
+    spec = {"paths": {"/a": {"post": {"operationId": "op", "requestBody": {"content": {"application/json": {"schema": {"type": "array", "items": BODY}}}}}}}}
+    server = make_server(spec)
+
+    problems = apply_overrides(server._context.tools, {"op": {"parameters": {"body.items.name": "Item name"}}})
+
+    items = tool_of(server).input_schema["properties"]["body"]["items"]
+    assert problems == []
+    assert items["properties"]["name"]["description"] == "Item name"
