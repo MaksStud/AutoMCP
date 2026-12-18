@@ -1,8 +1,10 @@
 import asyncio
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated
 
 import typer
+from langchain.chat_models import init_chat_model
+from langchain_core.language_models import BaseChatModel
 
 from auto_mcp.api_client import ApiClient
 from auto_mcp.constants import DEFAULT_ENRICH_MODEL
@@ -14,7 +16,7 @@ from auto_mcp.tools import Tool, ToolRegistry
 app = typer.Typer(add_completion=False, help="Improve tool descriptions with an LLM and write them to an overrides file.")
 
 
-def make_model(name: str) -> Any:
+def make_model(name: str) -> BaseChatModel:
     """
     Create a LangChain chat model.
 
@@ -22,8 +24,6 @@ def make_model(name: str) -> Any:
     :returns: The chat model.
     :raises typer.Exit: if a package needed for the provider is not installed.
     """
-    from langchain.chat_models import init_chat_model
-
     try:
         return init_chat_model(name)
     except ImportError as error:
