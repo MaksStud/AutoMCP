@@ -3,7 +3,7 @@ from typing import Any
 
 import httpx
 
-from auto_mcp.constants import FORM_CONTENT_TYPE, MULTIPART_CONTENT_TYPE
+from auto_mcp import constants
 from auto_mcp.tools import Tool
 
 
@@ -43,12 +43,14 @@ class ApiClient:
         """
         if body is None:
             return {}
-        if content_type == FORM_CONTENT_TYPE:
-            return {"data": body}
-        if content_type == MULTIPART_CONTENT_TYPE:
-            return {"files": {name: (None, self._form_text(value)) for name, value in body.items()}}
 
-        return {"json": body}
+        match content_type:
+            case constants.FORM_CONTENT_TYPE:
+                return {"data": body}
+            case constants.MULTIPART_CONTENT_TYPE:
+                return {"files": {name: (None, self._form_text(value)) for name, value in body.items()}}
+            case _:
+                return {"json": body}
 
     def _form_text(self, value: Any) -> str:
         """
