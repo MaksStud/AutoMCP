@@ -127,3 +127,47 @@ async def test_returns_none_when_model_never_submits() -> None:
 
     assert await make_enricher(model).enrich(make_tool(), may_call=False) is None
     assert len(model.calls) == MAX_AGENT_TURNS
+
+
+async def test_parameter_values_given_as_objects_are_normalised() -> None:
+    """Some models wrap a parameter text as ``{"description": ...}``; the text is unwrapped."""
+    args = {"description": "d", "parameters": {"petId": {"description": "Pet id"}, "x": 5}}
+    model = FakeModel([call("submit", args)])
+
+    result = await make_enricher(model).enrich(make_tool(), may_call=False)
+
+    assert result == {"description": "d", "parameters": {"petId": "Pet id"}}
+
+
+async def test_parameters_sent_as_json_text_are_parsed() -> None:
+    """Providers that send nested arguments as a JSON string still work."""
+    model = FakeModel([call("submit", {"description": "d", "parameters": '{"petId": "Pet id"}'})])
+
+    result = await make_enricher(model).enrich(make_tool(), may_call=False)
+
+    assert result == {"description": "d", "parameters": {"petId": "Pet id"}}
+
+
+async def test_submission_without_description_is_sent_back_for_a_retry() -> None:
+    """A ``submit`` without a description is refused and the model may submit again."""
+    model = FakeModel([call("submit", {"parameters": {}}), call("submit", SUBMIT_ARGS)])
+
+    result = await make_enricher(model).enrich(make_tool(), may_call=False)
+
+    assert result == SUBMIT_ARGS
+    assert "description" in tool_messages(model)[0]
+
+
+async def test_unexpected_exception_from_the_call_is_fed_back(monkeypatch: Any) -> None:
+    """Errors that are not ``httpx.HTTPError`` (e.g. bad header encoding) do not abort the run."""
+    def fail(request: httpx.Request) -> httpx.Response:
+        raise UnicodeEncodeError("ascii", "x", 0, 1, "bad header")
+
+    original = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: original(transport=httpx.MockTransport(fail), **kwargs))
+    model = FakeModel([call("call_api", {"petId": 1}), call("submit", SUBMIT_ARGS)])
+
+    result = await make_enricher(model).enrich(make_tool(), may_call=True)
+
+    assert result == SUBMIT_ARGS
+    assert "API request failed" in tool_messages(model)[0]

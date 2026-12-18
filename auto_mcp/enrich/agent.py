@@ -2,7 +2,6 @@ import json
 import logging
 from typing import Any
 
-import httpx
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 
@@ -19,6 +18,7 @@ INSTRUCTIONS = (
     "fields inside the request body. Always finish by calling submit."
 )
 REMINDER = "Call the submit tool with your final descriptions."
+SUBMIT_REJECTED = "submit needs a non-empty description; call submit again."
 SUBMIT_TOOL: dict[str, Any] = {
     "name": "submit",
     "description": "Submit the final descriptions. Ends the task.",
@@ -67,7 +67,11 @@ class Enricher:
 
             for requested in reply.tool_calls:
                 if requested["name"] == "submit":
-                    return self._parse_submission(requested["args"])
+                    submission = self._parse_submission(requested["args"])
+                    if submission is not None:
+                        return submission
+                    messages.append(ToolMessage(content=SUBMIT_REJECTED, tool_call_id=requested["id"]))
+                    continue
                 over_limit = calls_made >= self._max_calls
                 calls_made += 1
                 text = await self._answer_call(tool, requested["args"], may_call, over_limit)
@@ -101,14 +105,37 @@ class Enricher:
             f"Current description: {tool.description or '(none)'}\nInput schema: {json.dumps(tool.input_schema)}"
         )
 
-    def _parse_submission(self, args: dict[str, Any]) -> dict[str, Any]:
+    def _parse_submission(self, args: dict[str, Any]) -> dict[str, Any] | None:
         """
-        Normalise the arguments of ``submit``.
+        Check and normalise the arguments of ``submit``.
 
         :param args: What the model passed to ``submit``.
-        :returns: ``{"description": str, "parameters": dict}`` with missing parts defaulted.
+        :returns: ``{"description": str, "parameters": {path: str}}``, or ``None`` if the description is missing or blank.
         """
-        return {"description": args.get("description", ""), "parameters": args.get("parameters", {})}
+        description = args.get("description")
+        if not isinstance(description, str) or not description.strip():
+            return None
+
+        return {"description": description, "parameters": self._clean_parameters(args.get("parameters"))}
+
+    def _clean_parameters(self, raw: Any) -> dict[str, str]:
+        """
+        Keep only usable parameter descriptions.
+
+        :param raw: The ``parameters`` argument: an object, or JSON text of one, as some providers send it.
+        :returns: Path -> text; values given as ``{"description": text}`` are unwrapped, anything else is dropped.
+        """
+        if isinstance(raw, str):
+            try:
+                raw = json.loads(raw)
+            except json.JSONDecodeError:
+                return {}
+        if not isinstance(raw, dict):
+            return {}
+
+        unwrapped = {path: value.get("description") if isinstance(value, dict) else value for path, value in raw.items()}
+
+        return {path: text for path, text in unwrapped.items() if isinstance(text, str) and text.strip()}
 
     async def _answer_call(self, tool: Tool, arguments: dict[str, Any], may_call: bool, over_limit: bool) -> str:
         """
@@ -131,7 +158,7 @@ class Enricher:
 
         try:
             response = await self._api_client.call(tool, arguments)
-        except httpx.HTTPError as error:
+        except Exception as error:  # the model picks arbitrary arguments, so any failure must go back to it
             return f"API request failed: {error!r}"
 
         return f"HTTP {response.status_code}\n{response.text[:MAX_RESPONSE_CHARS]}"
