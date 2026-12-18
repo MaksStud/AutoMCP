@@ -1,7 +1,9 @@
+import json
 from typing import Any
 
 import httpx
 
+from auto_mcp.constants import FORM_CONTENT_TYPE, MULTIPART_CONTENT_TYPE
 from auto_mcp.tools import Tool
 
 
@@ -26,10 +28,36 @@ class ApiClient:
         headers = {**self.headers, **{name: str(value) for name, value in header_params.items()}}
         url = f"{self.base_url}{tool.path.format(**path_params)}"
 
+        body = self._encode_body(tool.body_content_type, arguments.get("body"))
+
         async with httpx.AsyncClient() as client:
-            return await client.request(
-                tool.method, url, params=query_params, headers=headers, json=arguments.get("body")
-            )
+            return await client.request(tool.method, url, params=query_params, headers=headers, **body)
+
+    def _encode_body(self, content_type: str, body: Any) -> dict[str, Any]:
+        """
+        Turn the ``body`` argument into the ``httpx`` request keywords for the tool's content type.
+
+        :param content_type: The content type the operation expects.
+        :param body: The ``body`` argument value, or ``None`` if the call has no body.
+        :returns: Keyword arguments for ``httpx`` that carry the body; empty if there is none.
+        """
+        if body is None:
+            return {}
+        if content_type == FORM_CONTENT_TYPE:
+            return {"data": body}
+        if content_type == MULTIPART_CONTENT_TYPE:
+            return {"files": {name: (None, self._form_text(value)) for name, value in body.items()}}
+
+        return {"json": body}
+
+    def _form_text(self, value: Any) -> str:
+        """
+        Render a multipart field value as text.
+
+        :param value: A field value from the call arguments.
+        :returns: The value as text; objects and arrays as JSON.
+        """
+        return json.dumps(value) if isinstance(value, (dict, list)) else str(value)
 
     def _pick(self, tool: Tool, arguments: dict[str, Any], location: str) -> dict[str, Any]:
         return {
