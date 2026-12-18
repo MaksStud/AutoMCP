@@ -111,3 +111,44 @@ def test_server_applies_descriptions_file(make_server: Callable[..., AutoMCP], w
 
     assert tool_of(server).description == "from file"
     assert json.loads(path.read_text())["tools"]["updatePet"]["description"] == "from file"
+
+
+@pytest.mark.parametrize("parameters", ["text", None, ["a"], 5])
+def test_malformed_parameters_value_is_skipped_not_fatal(make_server: Callable[..., AutoMCP], parameters: Any) -> None:
+    """A ``parameters`` value that is not an object is ignored with the rest of the entry applied."""
+    server = make_server(SPEC)
+
+    apply_overrides(server._context.tools, {"updatePet": {"description": "new", "parameters": parameters}})
+
+    assert tool_of(server).description == "new"
+
+
+@pytest.mark.parametrize("description", ["", "   "])
+def test_blank_description_keeps_the_original(make_server: Callable[..., AutoMCP], description: str) -> None:
+    """An empty description does not wipe the one from the spec."""
+    server = make_server(SPEC)
+
+    apply_overrides(server._context.tools, {"updatePet": {"description": description}})
+
+    assert tool_of(server).description == "old"
+
+
+def test_boolean_schema_on_the_path_is_skipped(make_server: Callable[..., AutoMCP]) -> None:
+    """A JSON Schema ``true`` on the way does not crash the walk."""
+    spec = {"paths": {"/a": {"get": {"operationId": "op", "parameters": [{"name": "q", "in": "query", "schema": {"type": "object", "properties": {"x": True}}}]}}}}
+    server = make_server(spec)
+
+    apply_overrides(server._context.tools, {"op": {"parameters": {"q.x.y": "text"}}})
+
+    assert tool_of(server).input_schema["properties"]["q"]["properties"]["x"] is True
+
+
+def test_path_descends_into_array_items(make_server: Callable[..., AutoMCP]) -> None:
+    """For an array body, ``body.name`` addresses the property of the array items."""
+    spec = {"paths": {"/a": {"post": {"operationId": "op", "requestBody": {"content": {"application/json": {"schema": {"type": "array", "items": BODY}}}}}}}}
+    server = make_server(spec)
+
+    apply_overrides(server._context.tools, {"op": {"parameters": {"body.name": "Item name"}}})
+
+    items = tool_of(server).input_schema["properties"]["body"]["items"]
+    assert items["properties"]["name"]["description"] == "Item name"

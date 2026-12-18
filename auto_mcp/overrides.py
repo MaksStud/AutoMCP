@@ -50,11 +50,16 @@ def apply_overrides(registry: ToolRegistry, overrides: ToolOverrides) -> None:
             continue
 
         if "description" in entry:
-            if isinstance(entry["description"], str):
+            if _is_text(entry["description"]):
                 tool.description = entry["description"]
             else:
-                logger.warning("Override for %s description skipped: description must be a string", name)
-        for path, text in entry.get("parameters", {}).items():
+                logger.warning("Override for %s description skipped: it must be a non-empty string", name)
+
+        parameters = entry.get("parameters", {})
+        if not isinstance(parameters, dict):
+            logger.warning("Override parameters of %s skipped: they must be an object", name)
+            continue
+        for path, text in parameters.items():
             _set_parameter(tool.input_schema, path, text, f"{name} parameter {path}")
 
 
@@ -63,31 +68,41 @@ def _set_parameter(schema: dict[str, Any], path: str, text: Any, label: str) -> 
     Set the description of the schema property addressed by a dotted path.
 
     :param schema: The tool's ``inputSchema``, updated in place.
-    :param path: Property names joined by dots, e.g. ``body.name``.
+    :param path: Property names joined by dots, e.g. ``body.name``; array schemas are entered through ``items``.
     :param text: The new description.
     :param label: What the override is for, used in warnings.
     """
-    node: dict[str, Any] | None = schema
+    node: Any = schema
     for part in path.split("."):
-        node = node.get("properties", {}).get(part) if node is not None else None
-    if node is None:
+        node = _child(node, part)
+
+    if not isinstance(node, dict):
         logger.warning("Override for %s skipped: no such property", label)
-        return
+    elif not _is_text(text):
+        logger.warning("Override for %s skipped: it must be a non-empty string", label)
+    else:
+        node["description"] = text
 
-    _set_text(node, "description", text, label)
 
-
-def _set_text(target: dict[str, Any], key: str, text: Any, label: str) -> None:
+def _child(node: Any, name: str) -> Any:
     """
-    Store ``text`` under ``key`` if it is a string.
+    Find a property of a schema, looking through array ``items``.
 
-    :param target: The dict to update.
-    :param key: The key to set.
-    :param text: The candidate value.
-    :param label: What the override is for, used in warnings.
+    :param node: A schema (or anything a malformed spec put in its place).
+    :param name: The property name.
+    :returns: The property schema, or ``None`` if there is none.
     """
-    if not isinstance(text, str):
-        logger.warning("Override for %s skipped: description must be a string", label)
-        return
+    if isinstance(node, dict) and "properties" not in node and "items" in node:
+        node = node["items"]
 
-    target[key] = text
+    return node.get("properties", {}).get(name) if isinstance(node, dict) else None
+
+
+def _is_text(value: Any) -> bool:
+    """
+    Check that a value can serve as a description.
+
+    :param value: The candidate.
+    :returns: ``True`` for a string with some non-blank content.
+    """
+    return isinstance(value, str) and bool(value.strip())
