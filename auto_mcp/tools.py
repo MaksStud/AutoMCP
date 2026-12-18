@@ -63,4 +63,3 @@ class ToolRegistry:
         :returns: The tools in registration order.
         """
         return list(self._tools.values())
-

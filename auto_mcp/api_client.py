@@ -67,4 +67,3 @@ class ApiClient:
             for name, value in arguments.items()
             if tool.param_locations.get(name) == location
         }
-

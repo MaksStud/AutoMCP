@@ -28,7 +28,6 @@ class Ping(Lifecycle):
         return {}
 
 
-
 class ToolsList(Lifecycle):
     method = "tools/list"
 
