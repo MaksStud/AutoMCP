@@ -67,6 +67,19 @@ Example `.mcp.json` for HTTP mode:
 {"tools": {"getPetById": {"description": "Fetch one pet by id.", "parameters": {"petId": "Numeric pet id", "body.name": "Nested fields use dots"}}}}
 ```
 
+Generate the file with an LLM (any provider supported by LangChain):
+
+```bash
+pip install "auto-mcp[enrich]" langchain-anthropic   # plus the package of your provider
+export ANTHROPIC_API_KEY=...
+python -m auto_mcp.enrich openapi.json --base-url https://api.example.com --out overrides.json \
+    --model anthropic:claude-sonnet-5-5 --header "Authorization=Bearer ..." --skip-tool exportAll
+```
+
+The model tries each `get` tool against the real API (up to `--max-calls` times) and describes it. Tools of other methods are
+only described from the spec, unless you allow them with `--allow-method post`. Use `--skip-tool NAME` for `get` endpoints that
+change data or cost money. Existing entries in the output file are kept (and your hand edits survive); `--refresh` regenerates all.
+
 A missing or malformed file stops the server with an error; entries for tools or parameters that no longer exist are skipped with a warning.
 
 ## Testing
