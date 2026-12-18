@@ -1,0 +1,162 @@
+{
+  "tools": {
+    "updatePet": {
+      "description": "Updates an existing pet in the store with new details such as name, photo URLs, category, tags, and status.",
+      "parameters": {
+        "body.status": "The availability status of the pet in the store (available, pending, or sold).",
+        "body.name": "The name of the pet (required).",
+        "body.category.name": "The name of the pet category (e.g., 'Dogs').",
+        "body.photoUrls": "A list of photo URL strings associated with the pet (required).",
+        "body.tags": "A list of tags associated with the pet, where each tag contains an id and name.",
+        "body.category.id": "The ID of the pet category.",
+        "body.id": "The unique identifier of the pet to be updated."
+      }
+    },
+    "addPet": {
+      "description": "Adds a new pet to the store's inventory by providing pet details such as name, photo URLs, category, tags, and status.",
+      "parameters": {
+        "body.status": "The current availability status of the pet in the store ('available', 'pending', or 'sold').",
+        "body.name": "The name of the pet (required).",
+        "body.category.name": "The name of the pet category (e.g., 'Dogs').",
+        "body.tags": "A list of tags associated with the pet, each containing an ID and name.",
+        "body.photoUrls": "A list of image URLs representing the pet (required).",
+        "body.category.id": "The unique identifier of the pet category.",
+        "body.id": "The unique identifier of the pet."
+      }
+    },
+    "findPetsByStatus": {
+      "description": "Finds and returns a list of pets filtered by their status (available, pending, or sold). Use this tool when you need to query pets matching a specific sale or availability status.",
+      "parameters": {
+        "status": "Filter pets by status. Allowed values are 'available', 'pending', or 'sold'. Defaults to 'available'."
+      }
+    },
+    "findPetsByTags": {
+      "description": "Finds pet records in the system that match one or more of the specified tags. Use this tool when you need to filter or search for pets based on their tag attributes.",
+      "parameters": {
+        "tags": "An array of tag strings to filter pets by. Multiple tags can be provided to find pets matching any of the specified tags."
+      }
+    },
+    "getPetById": {
+      "description": "Retrieves detailed information about a specific pet by its unique ID number. Use this tool when you need to look up a pet's details (such as its name, category, photo URLs, tags, and status) using its petId.",
+      "parameters": {
+        "petId": "The unique ID (int64) of the pet to retrieve."
+      }
+    },
+    "updatePetWithForm": {
+      "description": "Updates a pet's name and/or status in the store using form data. Use this tool when you need to modify the details of an existing pet by providing its ID and optionally new values for its name or status.",
+      "parameters": {
+        "status": "The updated status of the pet (e.g., available, pending, sold). (Optional)",
+        "petId": "The ID of the pet to update. (Required)",
+        "name": "The updated name of the pet. (Optional)"
+      }
+    },
+    "deletePet": {
+      "description": "Deletes an existing pet from the store by its ID. An optional API key can be provided for authorization.",
+      "parameters": {
+        "petId": "The unique integer ID of the pet to be deleted.",
+        "api_key": "Optional API key used for authentication or authorization to perform the deletion."
+      }
+    },
+    "uploadFile": {
+      "description": "Uploads an image for a specific pet. Use this tool when you need to attach an image file along with optional additional metadata to a pet identified by its pet ID.",
+      "parameters": {
+        "petId": {
+          "description": "ID of the pet to upload the image for."
+        },
+        "additionalMetadata": {
+          "description": "Additional metadata to pass along with the file upload."
+        }
+      }
+    },
+    "getInventory": {
+      "description": "Returns pet inventories by status, showing a mapping of status codes to their respective counts in the store inventory.",
+      "parameters": {}
+    },
+    "placeOrder": {
+      "description": "Place a new order for a pet in the store.",
+      "parameters": {
+        "body.shipDate": "Estimated shipping date and time in date-time format.",
+        "body.id": "Unique identifier for the order.",
+        "body.petId": "Identifier of the pet being ordered.",
+        "body.complete": "Whether the order is complete (true/false).",
+        "body.quantity": "Quantity of pets ordered.",
+        "body.status": "Current status of the order (e.g., placed, approved, delivered)."
+      }
+    },
+    "getOrderById": {
+      "description": "Retrieves the details of a specific purchase order by its unique ID. Use this tool when you need to check the status, pet ID, quantity, shipment date, or completion status of an existing store order.",
+      "parameters": {
+        "orderId": "The unique integer ID of the purchase order to retrieve."
+      }
+    },
+    "deleteOrder": {
+      "description": "Deletes a purchase order from the store by its unique order ID.",
+      "parameters": {
+        "orderId": "The unique integer identifier of the purchase order to delete."
+      }
+    },
+    "createUser": {
+      "description": "Creates a new user in the system. Use this tool when you need to register a user with their personal details, credentials, and contact information.",
+      "parameters": {
+        "body.lastName": "The last name of the user.",
+        "body.firstName": "The first name of the user.",
+        "body.password": "The password for the user account.",
+        "body.id": "The unique identifier for the user.",
+        "body.phone": "The phone number of the user.",
+        "body.username": "The unique username for the user.",
+        "body.email": "The email address of the user.",
+        "body.userStatus": "The status of the user account."
+      }
+    },
+    "createUsersWithListInput": {
+      "description": "Creates multiple users simultaneously by providing an array of user objects in the request body. Use this tool when you need to bulk-create user accounts in a single operation.",
+      "parameters": {
+        "body.email": "The email address of the user.",
+        "body.password": "The password for the user account.",
+        "body.username": "The unique username for the user account.",
+        "body.phone": "The telephone number of the user.",
+        "body.lastName": "The last name of the user.",
+        "body.userStatus": "The status of the user (32-bit integer).",
+        "body.id": "The unique identifier of the user (64-bit integer).",
+        "body.firstName": "The first name of the user."
+      }
+    },
+    "loginUser": {
+      "description": "Logs a user into the system by verifying their username and password via GET request, returning a session token upon successful authentication. Use this tool when you need to authenticate a user.",
+      "parameters": {
+        "username": "The username of the user attempting to log in.",
+        "password": "The password of the user attempting to log in."
+      }
+    },
+    "logoutUser": {
+      "description": "Logs out the currently authenticated user session. Use this endpoint to terminate the active user session and clear authentication credentials.",
+      "parameters": {}
+    },
+    "getUserByName": {
+      "description": "Retrieves user details by their unique username. Use this tool when you need to fetch profile information or metadata for a specific user.",
+      "parameters": {
+        "username": "The unique username of the user to retrieve."
+      }
+    },
+    "updateUser": {
+      "description": "Updates an existing user's information identified by their current username. Use this tool when you need to modify user profile details such as name, email, password, phone number, or user status.",
+      "parameters": {
+        "body.email": "The new email address for the user.",
+        "body.userStatus": "The status of the user (e.g., active, inactive).",
+        "body.phone": "The new phone number for the user.",
+        "username": "The current username of the user you want to update.",
+        "body.firstName": "The new first name of the user.",
+        "body.id": "The unique identifier for the user.",
+        "body.lastName": "The new last name of the user.",
+        "body.username": "The new username for the user.",
+        "body.password": "The new password for the user."
+      }
+    },
+    "deleteUser": {
+      "description": "Deletes an existing user resource based on the specified username.",
+      "parameters": {
+        "username": "The unique username of the user to be deleted."
+      }
+    }
+  }
+}
