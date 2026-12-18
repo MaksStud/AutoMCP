@@ -59,10 +59,8 @@ def make_server(write_json: Callable[[str, dict[str, Any]], Path]) -> Callable[.
         :param options: Extra ``AutoMCP`` constructor arguments.
         :returns: The server with loaded tools.
         """
-        from auto_mcp.openapi_loader import OpenAPILoader
-
         server = AutoMCP(False, str(write_json("openapi.json", spec)), **options)
-        OpenAPILoader(server._context.tools).load(Path(server._openapi_file))
+        server._load_tools()
 
         return server
 

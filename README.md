@@ -59,6 +59,16 @@ Example `.mcp.json` for HTTP mode:
 }
 ```
 
+## Improved descriptions
+
+`AutoMCP(..., descriptions="overrides.json")` replaces tool and parameter descriptions with the ones from a file:
+
+```json
+{"tools": {"getPetById": {"description": "Fetch one pet by id.", "parameters": {"petId": "Numeric pet id", "body.name": "Nested fields use dots"}}}}
+```
+
+A missing or malformed file stops the server with an error; entries for tools or parameters that no longer exist are skipped with a warning.
+
 ## Testing
 
 Unit tests run offline:

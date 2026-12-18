@@ -13,6 +13,7 @@ from auto_mcp.context import ServerContext
 from auto_mcp.errors import PARSE_ERROR, build_error
 from auto_mcp.lifecycle import STEPS
 from auto_mcp.openapi_loader import OpenAPILoader
+from auto_mcp.overrides import apply_overrides, load_overrides
 from auto_mcp.registry import Registry
 from auto_mcp.streamable_http import StreamableHttp
 from auto_mcp.tools import ToolRegistry
@@ -33,6 +34,7 @@ class AutoMCP:
         headers: dict[str, str] | None = None,
         allow_remote_refs: bool = False,
         name: str = SERVER_NAME,
+        descriptions: str | None = None,
     ) -> None:
         """
         :param is_server: ``True`` to serve over HTTP, ``False`` to talk over stdin/stdout.
@@ -43,6 +45,7 @@ class AutoMCP:
         :param headers: Headers sent with every API request, e.g. for authorization.
         :param allow_remote_refs: Whether ``$ref`` in the OpenAPI file may be fetched over HTTP(S).
         :param name: Server name reported to the client in ``initialize``.
+        :param descriptions: Path to an overrides file with improved tool descriptions (see ``auto_mcp.enrich``).
         """
         self.name = name
         self._is_server = is_server
@@ -50,6 +53,7 @@ class AutoMCP:
         self._host = host
         self._port = port
         self._allow_remote_refs = allow_remote_refs
+        self._descriptions = Path(descriptions) if descriptions is not None else None
         self._registry = Registry(STEPS)
         api_client = ApiClient()
         api_client.base_url = base_url
@@ -60,7 +64,7 @@ class AutoMCP:
         """Register the tools from the OpenAPI file and start serving requests."""
         logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(name)s] %(message)s")
         logging.getLogger("httpx").setLevel(logging.WARNING)
-        OpenAPILoader(self._context.tools, self._allow_remote_refs).load(self._openapi_file)
+        self._load_tools()
         tools_count = len(self._context.tools.list_tools())
         logger.info("Loaded %s tools from %s", tools_count, self._openapi_file)
         logger.info("Calling API at %s", self._context.api_client.base_url)
@@ -69,6 +73,12 @@ class AutoMCP:
             self._run_http()
         else:
             self._run_stdio()
+
+    def _load_tools(self) -> None:
+        """Register the tools from the OpenAPI file and apply the description overrides, if any."""
+        OpenAPILoader(self._context.tools, self._allow_remote_refs).load(self._openapi_file)
+        if self._descriptions is not None:
+            apply_overrides(self._context.tools, load_overrides(self._descriptions))
 
     async def _process(self, raw_message: str) -> dict[str, Any] | None:
         """
