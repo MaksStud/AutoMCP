@@ -32,3 +32,4 @@ SUBMIT_REJECTED: str = "submit needs a non-empty description; call submit again.
 CALL_API_UNAVAILABLE: str = "call_api is not available for this tool; call submit."
 CALL_LIMIT_REACHED: str = "Call limit reached; call submit now."
 SUBMIT_TOOL_NAME: str = "submit"
+APP_FILE: str = "main.py"

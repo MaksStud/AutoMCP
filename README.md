@@ -67,18 +67,28 @@ Example `.mcp.json` for HTTP mode:
 {"tools": {"getPetById": {"description": "Fetch one pet by id.", "parameters": {"petId": "Numeric pet id", "body.name": "Nested fields use dots"}}}}
 ```
 
-Generate the file with an LLM (any provider supported by LangChain):
+Generate the file with an LLM (any provider supported by LangChain). Set `descriptions` and `enrich_model` in `main.py`:
 
-```bash
-pip install "auto-mcp[enrich]" langchain-anthropic   # plus the package of your provider
-export ANTHROPIC_API_KEY=...
-python -m auto_mcp.enrich openapi.json --base-url https://api.example.com --out overrides.json \
-    --model anthropic:claude-sonnet-5-5 --header "Authorization=Bearer ..." --skip-tool exportAll
+```python
+AutoMCP(is_server=False, openapi_file="petstore.json", base_url="https://petstore3.swagger.io/api/v3",
+        descriptions="overrides.json", enrich_model="google_genai:gemini-3.5-flash-lite")
 ```
 
+then, from the folder of `main.py`:
+
+```bash
+pip install langchain-google-genai      # the package of your provider
+export GOOGLE_API_KEY=...
+automcp llm-context run
+```
+
+`automcp` runs `./main.py`, so everything comes from your `AutoMCP(...)`: spec, `base_url`, headers, the output file. Options:
+`--model provider:model`, `--skip-tool NAME`, `--allow-method post`, `--refresh`, `--max-calls N`.
+
 The model tries each `get` tool against the real API (up to `--max-calls` times) and describes it. Tools of other methods are
-only described from the spec, unless you allow them with `--allow-method post`. Use `--skip-tool NAME` for `get` endpoints that
-change data or cost money. Existing entries in the output file are kept (and your hand edits survive); `--refresh` regenerates all.
+only described from the spec, unless you allow them with `--allow-method`. Use `--skip-tool` for `get` endpoints that
+change data or cost money. Existing entries in the file are kept (your hand edits survive); `--refresh` regenerates all.
+Without a command, `automcp` (or `python main.py`) starts the server.
 
 A missing or malformed file stops the server with an error; entries for tools or parameters that no longer exist are skipped with a warning.
 
