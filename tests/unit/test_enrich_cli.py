@@ -54,3 +54,14 @@ def test_cli_parses_header_and_repeated_options(
 
     assert result.exit_code == 0, result.output
     assert len(mock_api) == 1 and mock_api[0].headers["x-key"] == "a=b"
+
+
+def test_cli_rejects_unknown_skip_tool_name(monkeypatch: pytest.MonkeyPatch, write_json: Callable[[str, dict[str, Any]], Path], tmp_path: Path) -> None:
+    """A mistyped ``--skip-tool`` stops the run before any call is made."""
+    spec = write_json("spec.json", SPEC)
+
+    result = run_cli(FakeModel([]), monkeypatch, [str(spec), "--base-url", "http://api.test", "--out", str(tmp_path / "o.json"), "--skip-tool", "getpet"])
+
+    assert result.exit_code != 0
+    assert "getpet" in result.output
+    assert not (tmp_path / "o.json").exists()

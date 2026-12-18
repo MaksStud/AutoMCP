@@ -64,6 +64,10 @@ def enrich(
     """Describe every tool of OPENAPI_FILE and write the result to the overrides file."""
     registry = ToolRegistry()
     OpenAPILoader(registry).load(openapi_file)
+    unknown = set(skip_tool or []) - {tool.name for tool in registry.list_tools()}
+    if unknown:
+        raise typer.BadParameter(f"No such tool for --skip-tool: {', '.join(sorted(unknown))}")
+
     api_client = ApiClient()
     api_client.base_url = base_url
     api_client.headers = parse_headers(header)
