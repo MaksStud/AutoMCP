@@ -61,6 +61,13 @@ Example `.mcp.json` for HTTP mode:
 
 ## Testing
 
+Unit tests run offline:
+
+```bash
+pip install -e ".[dev]"
+pytest
+```
+
 The agent simulation drives the server over stdio against the live Petstore API:
 
 ```bash
