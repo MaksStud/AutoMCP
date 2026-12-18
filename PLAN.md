@@ -29,7 +29,7 @@ mcp.run()
 ## Заплановано
 
 17. [X] Валідація `arguments` за `inputSchema` перед викликом API
-18. [ ] Зовнішні `$ref` (інші файли / URL)
+18. [X] Зовнішні `$ref` (інші файли / URL)
 19. [ ] Streamable HTTP за специфікацією MCP (SSE) і async: ASGI + Uvicorn
 20. [ ] Не-JSON `requestBody` (form, multipart)
 21. [ ] Прибрати глобальний стан (`registry`, `tool_registry`, `api_client`), щоб можна було створити кілька `AutoMCP`
