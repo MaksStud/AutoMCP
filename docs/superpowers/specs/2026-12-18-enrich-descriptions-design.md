@@ -22,8 +22,10 @@ and their parameters into a file. The server applies that file on top of the Ope
 - A stale overrides file (entries for tools or parameters that no longer exist) must not break the server.
 
 ## Constraints
-- New dependency: Anthropic SDK, installed as an optional extra (`pip install auto-mcp[enrich]`);
-  the core library keeps working without it. Key from `ANTHROPIC_API_KEY`.
+- Provider-agnostic: the LLM is used through LangChain's chat-model interface (`langchain`), so any
+  provider works. Installed as an optional extra (`pip install auto-mcp[enrich]`) plus the user's
+  provider package (e.g. `langchain-anthropic`); the core library keeps working without them.
+  API keys come from the provider's usual environment variable.
 - Python >=3.10, async code, no global state (use `ServerContext`), conventions of the repo.
 
 ## Approaches considered
@@ -33,9 +35,10 @@ and their parameters into a file. The server applies that file on top of the Ope
   called against a production API every start.
 
 ## Design
-**Command:** `python -m auto_mcp.enrich openapi.json --base-url URL [--header K=V] [--out overrides.json] [--model ID] [--allow-method put ...] [--skip-tool NAME ...]`
+**Command:** `python -m auto_mcp.enrich openapi.json --base-url URL [--header K=V] [--out overrides.json] [--model PROVIDER:MODEL] [--allow-method put ...] [--skip-tool NAME ...]`
 
-**Per tool, the enricher runs a short agent loop** with the Claude API:
+**Per tool, the enricher runs a short agent loop** with a LangChain chat model with tool calling
+(`--model` like `anthropic:claude-sonnet-5-5` or `openai:gpt-4o`, built with `init_chat_model`):
 1. Input to the model: the tool's name, method, path, current description, `inputSchema`.
 2. Safe tools (method `get`) are exposed to the model as callable: its calls go through the normal
    `ApiClient`, with a small call limit per tool (default 3) and truncated responses.
@@ -43,7 +46,7 @@ and their parameters into a file. The server applies that file on top of the Ope
    described from the spec.
 4. `--skip-tool` excludes a tool from calling even if it is a `get` (for GET endpoints that mutate
    data or cost money); it is then described from the spec only. This is the user's responsibility.
-5. The model returns structured output: improved `description` for the tool and one for each
+5. The model finishes by calling a `submit` tool with structured output: improved `description` for the tool and one for each
    parameter (including nested body fields as a flat dotted path).
 
 **`overrides.json` format:**
