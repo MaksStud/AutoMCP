@@ -15,12 +15,13 @@ logger = logging.getLogger("auto_mcp")
 @registry.register
 class Initialize(Lifecycle):
     method = "initialize"
+    server_name: str = SERVER_NAME
 
     def build_result(self) -> dict[str, Any]:
         return {
             "protocolVersion": self.params["protocolVersion"],
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": SERVER_NAME, "version": VERSION},
+            "serverInfo": {"name": self.server_name, "version": VERSION},
         }
 
 

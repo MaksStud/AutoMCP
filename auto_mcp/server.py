@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import auto_mcp.lifecycle
+from auto_mcp.lifecycle import Initialize
 from auto_mcp.api_client import api_client
 from auto_mcp.constants import DEFAULT_BASE_URL, DEFAULT_HOST, DEFAULT_PORT
 from auto_mcp.errors import PARSE_ERROR, build_error
@@ -38,6 +39,8 @@ class AutoMCP:
         :param headers: Headers sent with every API request, e.g. for authorization.
         :param allow_remote_refs: Whether ``$ref`` in the OpenAPI file may be fetched over HTTP(S).
         """
+        self.name = "auto_mcp"
+        Initialize.server_name = self.name
         self._is_server = is_server
         self._openapi_file = Path(openapi_file)
         self._host = host
