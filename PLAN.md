@@ -31,7 +31,7 @@ mcp.run()
 17. [X] Валідація `arguments` за `inputSchema` перед викликом API
 18. [X] Зовнішні `$ref` (інші файли / URL)
 19. [X] Streamable HTTP за специфікацією MCP (SSE) і async: ASGI + Uvicorn
-20. [ ] Не-JSON `requestBody` (form, multipart)
+20. [X] Не-JSON `requestBody` (form, multipart)
 21. [ ] Прибрати глобальний стан (`registry`, `tool_registry`, `api_client`), щоб можна було створити кілька `AutoMCP`
 22. [ ] Автоматичні тести (pytest) замість ручного симулятора
 23. [ ] Автогенерація контексту за допомогою LLM: модель сама робить виклики згенерованих інструментів і описує їх (покращені описи тулів та параметрів)
