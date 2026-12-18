@@ -20,3 +20,12 @@ BODY_CONTENT_TYPES: tuple[str, ...] = (JSON_CONTENT_TYPE, FORM_CONTENT_TYPE, MUL
 DEFAULT_ENRICH_MODEL: str = "anthropic:claude-sonnet-5-5"
 MAX_RESPONSE_CHARS: int = 2000
 MAX_AGENT_TURNS: int = 8
+
+INSTRUCTIONS = (
+    "You write documentation for an API tool that an AI agent will call. Study the tool and, if the call_api tool "
+    "is available, try it a few times to see real responses. Then call submit with a clear description of what the "
+    "tool does and when to use it, and a description for each parameter. Use a dotted path (e.g. body.name) for "
+    "fields inside the request body. Always finish by calling submit."
+)
+REMINDER = "Call the submit tool with your final descriptions."
+SUBMIT_REJECTED = "submit needs a non-empty description; call submit again."

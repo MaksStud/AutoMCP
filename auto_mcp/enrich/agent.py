@@ -6,19 +6,11 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 
 from auto_mcp.api_client import ApiClient
-from auto_mcp.constants import MAX_AGENT_TURNS, MAX_RESPONSE_CHARS
+from auto_mcp.constants import INSTRUCTIONS, MAX_AGENT_TURNS, MAX_RESPONSE_CHARS, REMINDER, SUBMIT_REJECTED
 from auto_mcp.tools import Tool
 
 logger = logging.getLogger("auto_mcp")
 
-INSTRUCTIONS = (
-    "You write documentation for an API tool that an AI agent will call. Study the tool and, if the call_api tool "
-    "is available, try it a few times to see real responses. Then call submit with a clear description of what the "
-    "tool does and when to use it, and a description for each parameter. Use a dotted path (e.g. body.name) for "
-    "fields inside the request body. Always finish by calling submit."
-)
-REMINDER = "Call the submit tool with your final descriptions."
-SUBMIT_REJECTED = "submit needs a non-empty description; call submit again."
 SUBMIT_TOOL: dict[str, Any] = {
     "name": "submit",
     "description": "Submit the final descriptions. Ends the task.",
