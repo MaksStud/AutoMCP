@@ -1,5 +1,6 @@
 import json
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
@@ -22,7 +23,7 @@ class ApiClient:
         :param arguments: Argument values given by the LLM, keyed by parameter name.
         :returns: The API response.
         """
-        path_params = self._pick(tool, arguments, "path")
+        path_params = {name: quote(str(value), safe="") for name, value in self._pick(tool, arguments, "path").items()}
         query_params = self._pick(tool, arguments, "query")
         header_params = self._pick(tool, arguments, "header")
         headers = {**self.headers, **{name: str(value) for name, value in header_params.items()}}

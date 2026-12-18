@@ -71,3 +71,13 @@ async def test_no_body_argument_sends_no_body(mock_api: list[httpx.Request]) -> 
     await make_client().call(make_tool({}, "/a"), {})
 
     assert mock_api[0].content == b""
+
+
+async def test_path_values_are_percent_encoded(mock_api: list[httpx.Request]) -> None:
+    """A path value cannot climb to another endpoint or add a query string."""
+    tool = make_tool({"petId": "path"})
+
+    await make_client().call(tool, {"petId": "../user/logout?x=1"})
+
+    request = mock_api[0]
+    assert request.url.raw_path == b"/pets/..%2Fuser%2Flogout%3Fx%3D1"
