@@ -18,10 +18,10 @@ from auto_mcp.enrich.runner import run_enrich
 from auto_mcp.errors import PARSE_ERROR, build_error
 from auto_mcp.lifecycle import STEPS
 from auto_mcp.openapi_loader import OpenAPILoader
-from auto_mcp.overrides import apply_overrides, load_overrides
+from auto_mcp.overrides import OverridesError, apply_overrides, load_overrides
 from auto_mcp.registry import Registry
 from auto_mcp.streamable_http import StreamableHttp
-from auto_mcp.tools import ToolRegistry
+from auto_mcp.tools import Tool, ToolRegistry
 
 logger = logging.getLogger("auto_mcp")
 
@@ -69,7 +69,7 @@ class AutoMCP:
         self._context = ServerContext(name, ToolRegistry(), api_client)
 
     def run(self) -> None:
-        """Run the command line: no command starts serving, ``enrich`` generates tool descriptions."""
+        """Run the command line: no command starts serving; see ``--help`` for the other commands."""
         logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(name)s] %(message)s")
         logging.getLogger("httpx").setLevel(logging.WARNING)
 
@@ -81,10 +81,20 @@ class AutoMCP:
 
         :returns: The Typer application bound to this server.
         """
-        return build_app(self._serve, self._enrich)
+        return build_app(self)
 
-    def _serve(self) -> None:
-        """Register the tools from the OpenAPI file and start serving requests."""
+    def serve(self, is_server: bool | None = None, host: str | None = None, port: int | None = None) -> None:
+        """
+        Register the tools from the OpenAPI file and start serving requests.
+
+        :param is_server: ``True`` for HTTP, ``False`` for stdio; ``None`` keeps the constructor's choice.
+        :param host: HTTP host; ``None`` keeps the constructor's value.
+        :param port: HTTP port; ``None`` keeps the constructor's value.
+        """
+        self._is_server = self._is_server if is_server is None else is_server
+        self._host = host or self._host
+        self._port = port or self._port
+
         self._load_tools()
         tools_count = len(self._context.tools.list_tools())
         logger.info("Loaded %s tools from %s", tools_count, self._openapi_file)
@@ -95,7 +105,52 @@ class AutoMCP:
         else:
             self._run_stdio()
 
-    def _enrich(self, model: str | None, max_calls: int, allow_methods: set[str], skip_tools: set[str], refresh: bool) -> None:
+    def list_tools(self) -> list[Tool]:
+        """
+        Load the tools as the agent will see them.
+
+        :returns: The tools with the description overrides applied.
+        """
+        self._load_tools()
+
+        return self._context.tools.list_tools()
+
+    def call_tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        """
+        Call one tool the way an agent would, through ``tools/call``.
+
+        :param name: The tool name.
+        :param arguments: The tool arguments.
+        :returns: The MCP tool result with ``content`` and ``isError``.
+        """
+        self._load_tools()
+        request = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}}
+        response = asyncio.run(self._process(json.dumps(request)))
+
+        return response["result"]
+
+    def check(self) -> list[str]:
+        """
+        Check that the spec loads and that the descriptions file matches its tools.
+
+        :returns: One message per problem; empty if everything is fine.
+        """
+        try:
+            OpenAPILoader(self._context.tools, self._allow_remote_refs).load(self._openapi_file)
+        except Exception as error:  # report any failure to load the spec instead of a traceback
+            return [f"Cannot load {self._openapi_file}: {error}"]
+
+        if self._descriptions is None or not self._descriptions.exists():
+            return []
+
+        try:
+            overrides = load_overrides(self._descriptions)
+        except OverridesError as error:
+            return [str(error)]
+
+        return apply_overrides(self._context.tools, overrides)
+
+    def enrich(self, model: str | None, max_calls: int, allow_methods: set[str], skip_tools: set[str], refresh: bool) -> None:
         """
         Let an LLM write better descriptions for the tools into the ``descriptions`` file.
 
@@ -120,8 +175,13 @@ class AutoMCP:
     def _load_tools(self) -> None:
         """Register the tools from the OpenAPI file and apply the description overrides, if any."""
         OpenAPILoader(self._context.tools, self._allow_remote_refs).load(self._openapi_file)
-        if self._descriptions is not None:
-            apply_overrides(self._context.tools, load_overrides(self._descriptions))
+        if self._descriptions is None:
+            return
+        if not self._descriptions.exists():
+            logger.warning("%s does not exist yet: run `automcp llm-context run` to generate it", self._descriptions)
+            return
+
+        apply_overrides(self._context.tools, load_overrides(self._descriptions))
 
     async def _process(self, raw_message: str) -> dict[str, Any] | None:
         """

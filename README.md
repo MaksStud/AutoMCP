@@ -59,6 +59,21 @@ Example `.mcp.json` for HTTP mode:
 }
 ```
 
+## Commands
+
+Run from the folder of `main.py` (`automcp` runs it, like Django's `manage.py`):
+
+| Command | What it does |
+|---|---|
+| `automcp init` | Create `main.py` (`--openapi-file`, `--base-url`) |
+| `automcp` / `automcp serve` | Start the server (`--http/--stdio`, `--host`, `--port` override `AutoMCP`) |
+| `automcp tools` | List tools with the descriptions the agent sees |
+| `automcp call getPetById '{"petId": 1}'` | Call one tool and print the result |
+| `automcp check` | Check the spec and the descriptions file |
+| `automcp llm-context run` | Generate better descriptions with an LLM |
+
+Every command has `--help`.
+
 ## Improved descriptions
 
 `AutoMCP(..., descriptions="overrides.json")` replaces tool and parameter descriptions with the ones from a file:

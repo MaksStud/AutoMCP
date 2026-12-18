@@ -33,3 +33,14 @@ CALL_API_UNAVAILABLE: str = "call_api is not available for this tool; call submi
 CALL_LIMIT_REACHED: str = "Call limit reached; call submit now."
 SUBMIT_TOOL_NAME: str = "submit"
 APP_FILE: str = "main.py"
+DEFAULT_OPENAPI_FILE: str = "openapi.json"
+MAIN_TEMPLATE: str = """from auto_mcp import AutoMCP
+
+if __name__ == "__main__":
+    AutoMCP(
+        is_server=False,
+        openapi_file="{openapi_file}",
+        base_url="{base_url}",
+        descriptions="overrides.json",
+    ).run()
+"""
