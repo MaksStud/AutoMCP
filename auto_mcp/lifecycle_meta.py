@@ -1,13 +1,16 @@
 from abc import ABC, abstractmethod
 from typing import Any
 
+from auto_mcp.context import ServerContext
+
 
 class Lifecycle(ABC):
     """The basic MCP step: it defines its own ``method`` and constructs its own ``result``."""
 
     method: str
 
-    def __init__(self, request: dict[str, Any]) -> None:
+    def __init__(self, request: dict[str, Any], context: ServerContext) -> None:
+        self.context: ServerContext = context
         self.id: int | str = request["id"]
         self.params: dict[str, Any] = request.get("params", {})
 

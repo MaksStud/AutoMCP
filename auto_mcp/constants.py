@@ -1,4 +1,4 @@
-SERVER_NAME: str = "auto-mcp"
+SERVER_NAME: str = "auto_mcp"
 VERSION: str = "0.1.0"
 
 DEFAULT_BASE_URL: str = "http://localhost:8000"

@@ -3,29 +3,24 @@ from typing import Any
 
 import httpx
 
-from auto_mcp.api_client import api_client
-from auto_mcp.constants import SERVER_NAME, VERSION
+from auto_mcp.constants import VERSION
 from auto_mcp.lifecycle_meta import Lifecycle
-from auto_mcp.registry import registry
-from auto_mcp.tools import Tool, tool_registry
+from auto_mcp.tools import Tool
 
 logger = logging.getLogger("auto_mcp")
 
 
-@registry.register
 class Initialize(Lifecycle):
     method = "initialize"
-    server_name: str = SERVER_NAME
 
     async def build_result(self) -> dict[str, Any]:
         return {
             "protocolVersion": self.params["protocolVersion"],
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": self.server_name, "version": VERSION},
+            "serverInfo": {"name": self.context.name, "version": VERSION},
         }
 
 
-@registry.register
 class Ping(Lifecycle):
     method = "ping"
 
@@ -34,17 +29,15 @@ class Ping(Lifecycle):
 
 
 
-@registry.register
 class ToolsList(Lifecycle):
     method = "tools/list"
 
     async def build_result(self) -> dict[str, Any]:
-        tools = tool_registry.list_tools()
+        tools = self.context.tools.list_tools()
 
         return {"tools": [tool.model_dump(by_alias=True) for tool in tools]}
 
 
-@registry.register
 class ToolsCall(Lifecycle):
     method = "tools/call"
 
@@ -59,7 +52,7 @@ class ToolsCall(Lifecycle):
         arguments = self.params.get("arguments", {})
         logger.info("Tool call: %s %s", name, arguments)
 
-        tool = tool_registry.get(name)
+        tool = self.context.tools.get(name)
         if tool is None:
             return self._unknown_tool(name)
 
@@ -103,7 +96,7 @@ class ToolsCall(Lifecycle):
             the API answered with an error status.
         """
         try:
-            response = await api_client.call(tool, arguments)
+            response = await self.context.api_client.call(tool, arguments)
         except httpx.HTTPError as error:
             logger.error("Tool %s failed: %r", tool.name, error)
             return self._text_result(f"API request failed: {error!r}", is_error=True)
@@ -121,3 +114,6 @@ class ToolsCall(Lifecycle):
         :returns: A tool result with a single text content item.
         """
         return {"content": [{"type": "text", "text": text}], "isError": is_error}
+
+
+STEPS: tuple[type[Lifecycle], ...] = (Initialize, Ping, ToolsList, ToolsCall)

@@ -68,5 +68,3 @@ class ApiClient:
             if tool.param_locations.get(name) == location
         }
 
-
-api_client = ApiClient()

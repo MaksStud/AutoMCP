@@ -7,15 +7,15 @@ from typing import Any
 
 import uvicorn
 
-import auto_mcp.lifecycle
-from auto_mcp.lifecycle import Initialize
-from auto_mcp.api_client import api_client
-from auto_mcp.constants import DEFAULT_BASE_URL, DEFAULT_HOST, DEFAULT_PORT
+from auto_mcp.api_client import ApiClient
+from auto_mcp.constants import DEFAULT_BASE_URL, DEFAULT_HOST, DEFAULT_PORT, SERVER_NAME
+from auto_mcp.context import ServerContext
 from auto_mcp.errors import PARSE_ERROR, build_error
+from auto_mcp.lifecycle import STEPS
 from auto_mcp.openapi_loader import OpenAPILoader
-from auto_mcp.registry import registry
+from auto_mcp.registry import Registry
 from auto_mcp.streamable_http import StreamableHttp
-from auto_mcp.tools import tool_registry
+from auto_mcp.tools import ToolRegistry
 
 logger = logging.getLogger("auto_mcp")
 
@@ -32,6 +32,7 @@ class AutoMCP:
         port: int = DEFAULT_PORT,
         headers: dict[str, str] | None = None,
         allow_remote_refs: bool = False,
+        name: str = SERVER_NAME,
     ) -> None:
         """
         :param is_server: ``True`` to serve over HTTP, ``False`` to talk over stdin/stdout.
@@ -41,25 +42,28 @@ class AutoMCP:
         :param port: Port to listen on in HTTP mode.
         :param headers: Headers sent with every API request, e.g. for authorization.
         :param allow_remote_refs: Whether ``$ref`` in the OpenAPI file may be fetched over HTTP(S).
+        :param name: Server name reported to the client in ``initialize``.
         """
-        self.name = "auto_mcp"
-        Initialize.server_name = self.name
+        self.name = name
         self._is_server = is_server
         self._openapi_file = Path(openapi_file)
         self._host = host
         self._port = port
         self._allow_remote_refs = allow_remote_refs
+        self._registry = Registry(STEPS)
+        api_client = ApiClient()
         api_client.base_url = base_url
         api_client.headers = headers if headers is not None else {}
+        self._context = ServerContext(name, ToolRegistry(), api_client)
 
     def run(self) -> None:
         """Register the tools from the OpenAPI file and start serving requests."""
         logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(name)s] %(message)s")
         logging.getLogger("httpx").setLevel(logging.WARNING)
-        OpenAPILoader(tool_registry, self._allow_remote_refs).load(self._openapi_file)
-        tools_count = len(tool_registry.list_tools())
+        OpenAPILoader(self._context.tools, self._allow_remote_refs).load(self._openapi_file)
+        tools_count = len(self._context.tools.list_tools())
         logger.info("Loaded %s tools from %s", tools_count, self._openapi_file)
-        logger.info("Calling API at %s", api_client.base_url)
+        logger.info("Calling API at %s", self._context.api_client.base_url)
 
         if self._is_server:
             self._run_http()
@@ -80,7 +84,7 @@ class AutoMCP:
         if "id" not in request:
             return None
 
-        return await registry.handle(request)
+        return await self._registry.handle(request, self._context)
 
     def _run_stdio(self) -> None:
         logger.info("MCP server started over stdio")

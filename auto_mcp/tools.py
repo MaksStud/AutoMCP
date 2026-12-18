@@ -64,5 +64,3 @@ class ToolRegistry:
         """
         return list(self._tools.values())
 
-
-tool_registry = ToolRegistry()
