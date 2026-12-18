@@ -1,8 +1,17 @@
 import json
 import re
+from functools import partial
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
+from urllib.request import url2pathname
 
+import httpx
+from referencing import Registry, Resource
+from referencing.jsonschema import DRAFT202012
+from referencing.retrieval import to_cached_resource
+
+from auto_mcp.constants import REMOTE_REF_TIMEOUT
 from auto_mcp.tools import Tool, ToolRegistry
 
 HTTP_METHODS: tuple[str, ...] = ("get", "post", "put", "patch", "delete")
@@ -11,9 +20,15 @@ HTTP_METHODS: tuple[str, ...] = ("get", "post", "put", "patch", "delete")
 class OpenAPILoader:
     """Turns every operation of an OpenAPI document into a registered tool."""
 
-    def __init__(self, registry: ToolRegistry) -> None:
+    def __init__(self, registry: ToolRegistry, allow_remote_refs: bool = False) -> None:
+        """
+        :param registry: Registry that receives the tools built from the document.
+        :param allow_remote_refs: Whether ``$ref`` may be fetched over HTTP(S). Local files are always allowed.
+        """
         self._registry = registry
+        self._allow_remote_refs = allow_remote_refs
         self._spec: dict[str, Any] = {}
+        self._resolver: Any = None
 
     def load(self, path: Path) -> None:
         """
@@ -22,6 +37,7 @@ class OpenAPILoader:
         :param path: Path to the ``openapi.json`` file.
         """
         self._spec = json.loads(path.read_text(encoding="utf-8"))
+        self._resolver = self._build_resolver(path)
 
         for url, path_item in self._spec["paths"].items():
             path_parameters = path_item.get("parameters", [])
@@ -31,26 +47,67 @@ class OpenAPILoader:
                     tool = self._build_tool(url, method, {**operation, "parameters": parameters})
                     self._registry.register(tool)
 
-    def _resolve_refs(self, node: Any, seen: tuple[str, ...] = ()) -> Any:
+    def _build_resolver(self, path: Path) -> Any:
+        """
+        Create a resolver that understands local, file and (optionally) HTTP(S) references.
+
+        :param path: Path to the main OpenAPI file; relative references are resolved against it.
+        :returns: A resolver positioned at the main document.
+        """
+        from_contents = partial(Resource.from_contents, default_specification=DRAFT202012)
+        retrieve = to_cached_resource(from_contents=from_contents)(self._read_source)
+        base_uri = path.resolve().as_uri()
+        main_resource = from_contents(self._spec)
+        registry = Registry(retrieve=retrieve).with_resource(base_uri, main_resource)
+
+        return registry.resolver(base_uri)
+
+    def _read_source(self, uri: str) -> str:
+        """
+        Read the text of a referenced document.
+
+        :param uri: Absolute ``file``, ``http`` or ``https`` URI of the document.
+        :returns: The raw document text.
+        :raises ValueError: if the scheme is unsupported or remote references are disabled.
+        """
+        scheme = urlparse(uri).scheme
+        if scheme == "file":
+            return Path(url2pathname(urlparse(uri).path)).read_text(encoding="utf-8")
+        if scheme not in ("http", "https"):
+            raise ValueError(f"Unsupported $ref scheme: {uri}")
+        if not self._allow_remote_refs:
+            raise ValueError(f"Remote $ref {uri} is not allowed; pass allow_remote_refs=True")
+
+        response = httpx.get(uri, timeout=REMOTE_REF_TIMEOUT, follow_redirects=True)
+        response.raise_for_status()
+
+        return response.text
+
+    def _resolve_refs(self, node: Any, resolver: Any = None, seen: tuple[int, ...] = ()) -> Any:
+        """
+        Inline every ``$ref`` in ``node``, following references across documents.
+
+        :param node: The part of the document to expand.
+        :param resolver: Resolver positioned at the document that contains ``node``.
+        :param seen: Identities of the targets being expanded, used to cut reference cycles.
+        :returns: A copy of ``node`` without ``$ref``; a cyclic reference becomes an empty schema.
+        """
+        resolver = resolver or self._resolver
         if isinstance(node, list):
-            return [self._resolve_refs(item, seen) for item in node]
+            return [self._resolve_refs(item, resolver, seen) for item in node]
         if not isinstance(node, dict):
             return node
 
         ref = node.get("$ref")
         if ref is None:
-            return {key: self._resolve_refs(value, seen) for key, value in node.items()}
-        if ref in seen:
+            return {key: self._resolve_refs(value, resolver, seen) for key, value in node.items()}
+
+        resolved = resolver.lookup(ref)
+        target_id = id(resolved.contents)
+        if target_id in seen:
             return {}
 
-        return self._resolve_refs(self._lookup(ref), (*seen, ref))
-
-    def _lookup(self, ref: str) -> Any:
-        target = self._spec
-        for part in ref.removeprefix("#/").split("/"):
-            target = target[part]
-
-        return target
+        return self._resolve_refs(resolved.contents, resolved.resolver, (*seen, target_id))
 
     def _build_tool(self, url: str, method: str, operation: dict[str, Any]) -> Tool:
         operation = self._resolve_refs(operation)
