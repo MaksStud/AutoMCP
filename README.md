@@ -100,10 +100,13 @@ automcp llm-context run
 ```
 
 `automcp` runs `./main.py`, so everything comes from your `AutoMCP(...)`: spec, `base_url`, headers, the output file. Options:
-`--model provider:model`, `--skip-tool NAME`, `--allow-method post`, `--refresh`, `--max-calls N`.
+`--model provider:model`, `--skip-tool NAME`, `--allow-method post`, `--refresh`, `--max-calls N`, `--samples FILE`.
 
-The model tries each `get` tool against the real API (up to `--max-calls` times) and describes it. Tools of other methods are
-only described from the spec, unless you allow them with `--allow-method`. Use `--skip-tool` for `get` endpoints that
+Each `get` tool is tried against the real API (up to `--max-calls` times) before it is described. Arguments come from
+`--samples` (`{"getPetById": [{"petId": 10}]}`), then from `example`/`default`/`enum` in the spec, and only then from the
+model, which sees the responses of the tools called before. Then the model writes the descriptions in one request.
+That is one or two model requests per tool, no agent loop; see [docs/enrich.md](docs/enrich.md). Tools of other methods
+are only described from the spec, unless you allow them with `--allow-method`. Use `--skip-tool` for `get` endpoints that
 change data or cost money. Existing entries in the file are kept (your hand edits survive); `--refresh` regenerates all.
 Without a command, `automcp` (or `python main.py`) starts the server.
 
@@ -132,7 +135,7 @@ python tests/agent_simulation.py
 - `auto_mcp/transport/` — stdio and Streamable HTTP (sessions, SSE)
 - `auto_mcp/openapi/` — spec loader, tools, argument validation, API client
 - `auto_mcp/llm/` — `LLMService`: the chat model shared by every LLM feature
-- `auto_mcp/descriptions/` — description overrides and their LLM generation (`enrich/`: `EnrichService` and the agent)
+- `auto_mcp/descriptions/` — description overrides and their LLM generation (`enrich/`: `EnrichService`, `ArgumentPlanner`, `ApiProbe`, `DescriptionWriter`)
 
 ## Roadmap
 
