@@ -5,7 +5,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from auto_mcp.cli.server_protocol import Server
+from auto_mcp.cli.server_interface import Server
 from auto_mcp.constants import (
     ARGUMENTS_NOT_OBJECT,
     HOST_OPTION_HELP,

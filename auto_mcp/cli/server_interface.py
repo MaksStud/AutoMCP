@@ -1,0 +1,56 @@
+from abc import ABC, abstractmethod
+from typing import Any
+
+from auto_mcp.openapi.tools import Tool
+
+
+class Server(ABC):
+    """What the command line needs from ``AutoMCP``."""
+
+    @abstractmethod
+    def serve(self, is_server: bool | None = None, host: str | None = None, port: int | None = None) -> None:
+        """
+        Start serving, optionally overriding the transport, host and port.
+
+        :param is_server: ``True`` for HTTP, ``False`` for stdio; ``None`` keeps the configured one.
+        :param host: HTTP host; ``None`` keeps the configured one.
+        :param port: HTTP port; ``None`` keeps the configured one.
+        """
+
+    @abstractmethod
+    def enrich(self, model: str | None, max_calls: int, allow_methods: set[str], skip_tools: set[str], refresh: bool) -> None:
+        """
+        Generate better tool descriptions with an LLM.
+
+        :param model: LangChain model as ``provider:model``; ``None`` for the configured one.
+        :param max_calls: API calls the model may make per tool.
+        :param allow_methods: Lower-case methods, besides ``get``, whose tools the model may call.
+        :param skip_tools: Names of tools the model must not call.
+        :param refresh: Regenerate every tool and discard what the file already has.
+        """
+
+    @abstractmethod
+    def list_tools(self) -> list[Tool]:
+        """
+        Load the tools as the agent sees them.
+
+        :returns: The tools with the description overrides applied.
+        """
+
+    @abstractmethod
+    def call_tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        """
+        Call one tool the way an agent would.
+
+        :param name: The tool name.
+        :param arguments: The tool arguments.
+        :returns: The MCP tool result with ``content`` and ``isError``.
+        """
+
+    @abstractmethod
+    def check(self) -> list[str]:
+        """
+        Check that the spec loads and that the descriptions file matches its tools.
+
+        :returns: One message per problem; empty if everything is fine.
+        """

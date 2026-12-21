@@ -9,6 +9,7 @@ import typer
 import uvicorn
 
 from auto_mcp.cli.app import ServerCommandLine
+from auto_mcp.cli.server_interface import Server
 from auto_mcp.constants import (
     DEFAULT_BASE_URL,
     DEFAULT_HOST,
@@ -36,7 +37,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger("auto_mcp")
 
 
-class AutoMCP:
+class AutoMCP(Server):
     """MCP server that exposes every operation of an OpenAPI file as a tool."""
 
     def __init__(

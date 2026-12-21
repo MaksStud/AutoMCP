@@ -2,7 +2,7 @@ from typing import Annotated
 
 import typer
 
-from auto_mcp.cli.server_protocol import Server
+from auto_mcp.cli.server_interface import Server
 from auto_mcp.constants import (
     ALLOW_METHOD_OPTION_HELP,
     DEFAULT_MAX_CALLS,
