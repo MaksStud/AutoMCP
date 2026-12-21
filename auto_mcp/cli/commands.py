@@ -6,82 +6,104 @@ from rich.console import Console
 from rich.table import Table
 
 from auto_mcp.cli.server_protocol import Server
+from auto_mcp.constants import (
+    ARGUMENTS_NOT_OBJECT,
+    HOST_OPTION_HELP,
+    HTTP_OPTION_HELP,
+    NO_PROBLEMS_FOUND,
+    PORT_OPTION_HELP,
+    TOOL_ARGUMENTS_HELP,
+    TOOL_NAME_HELP,
+    TOOLS_TABLE_COLUMNS,
+    TOOLS_TABLE_WIDTH,
+)
 from auto_mcp.openapi.tools import Tool
 
 
-def register_commands(app: typer.Typer, server: Server) -> None:
-    """
-    Add the ``serve``, ``tools``, ``call`` and ``check`` commands.
+class ServerCommands:
+    """The ``serve``, ``tools``, ``call`` and ``check`` commands of a server."""
 
-    :param app: The command line to extend.
-    :param server: The server the commands act on.
-    """
+    def __init__(self, server: Server) -> None:
+        """
+        :param server: The server the commands act on.
+        """
+        self._server = server
 
-    @app.command()
+    def register(self, app: typer.Typer) -> None:
+        """
+        Add the commands to a command line.
+
+        :param app: The command line to extend.
+        """
+        app.command()(self.serve)
+        app.command()(self.tools)
+        app.command()(self.call)
+        app.command()(self.check)
+
     def serve(
-        http: Annotated[bool | None, typer.Option("--http/--stdio", help="Transport; default from AutoMCP(is_server=...).")] = None,
-        host: Annotated[str | None, typer.Option(help="Host for HTTP; default from AutoMCP.")] = None,
-        port: Annotated[int | None, typer.Option(help="Port for HTTP; default from AutoMCP.")] = None,
+        self,
+        http: Annotated[bool | None, typer.Option("--http/--stdio", help=HTTP_OPTION_HELP)] = None,
+        host: Annotated[str | None, typer.Option(help=HOST_OPTION_HELP)] = None,
+        port: Annotated[int | None, typer.Option(help=PORT_OPTION_HELP)] = None,
     ) -> None:
         """Start the server."""
-        server.serve(http, host, port)
+        self._server.serve(http, host, port)
 
-    @app.command()
-    def tools() -> None:
+    def tools(self) -> None:
         """List the tools with the descriptions the agent will see."""
-        print_tools(server.list_tools())
+        tools = self._server.list_tools()
 
-    @app.command()
+        self._print_tools(tools)
+
     def call(
-        name: Annotated[str, typer.Argument(help="Tool name.")],
-        arguments: Annotated[str, typer.Argument(help="Arguments as a JSON object.")] = "{}",
+        self,
+        name: Annotated[str, typer.Argument(help=TOOL_NAME_HELP)],
+        arguments: Annotated[str, typer.Argument(help=TOOL_ARGUMENTS_HELP)] = "{}",
     ) -> None:
         """Call one tool against the API and print the result."""
-        result = server.call_tool(name, parse_arguments(arguments))
+        parsed = self._parse_arguments(arguments)
+        result = self._server.call_tool(name, parsed)
         texts = [item["text"] for item in result["content"]]
 
         typer.echo("\n".join(texts))
         if result["isError"]:
             raise typer.Exit(1)
 
-    @app.command()
-    def check() -> None:
+    def check(self) -> None:
         """Check the spec and the descriptions file without starting the server."""
-        problems = server.check()
+        problems = self._server.check()
         for problem in problems:
             typer.echo(problem)
 
         if problems:
             raise typer.Exit(1)
-        typer.echo("No problems found.")
+        typer.echo(NO_PROBLEMS_FOUND)
 
+    def _print_tools(self, tools: list[Tool]) -> None:
+        """
+        Print tools as a table.
 
-def print_tools(tools: list[Tool]) -> None:
-    """
-    Print tools as a table.
+        :param tools: The tools to show.
+        """
+        table = Table(*TOOLS_TABLE_COLUMNS)
+        for tool in tools:
+            table.add_row(tool.name, f"{tool.method.upper()} {tool.path}", tool.description)
 
-    :param tools: The tools to show.
-    """
-    table = Table("Tool", "Operation", "Description")
-    for tool in tools:
-        table.add_row(tool.name, f"{tool.method.upper()} {tool.path}", tool.description)
+        Console(width=TOOLS_TABLE_WIDTH).print(table)
 
-    Console(width=200).print(table)
+    def _parse_arguments(self, text: str) -> dict[str, Any]:
+        """
+        Read the tool arguments given on the command line.
 
+        :param text: A JSON object.
+        :returns: The arguments.
+        :raises typer.BadParameter: if the text is not a JSON object.
+        """
+        try:
+            arguments = json.loads(text)
+        except json.JSONDecodeError as error:
+            raise typer.BadParameter(f"{ARGUMENTS_NOT_OBJECT}: {error}") from error
+        if not isinstance(arguments, dict):
+            raise typer.BadParameter(ARGUMENTS_NOT_OBJECT)
 
-def parse_arguments(text: str) -> dict[str, Any]:
-    """
-    Read the tool arguments given on the command line.
-
-    :param text: A JSON object.
-    :returns: The arguments.
-    :raises typer.BadParameter: if the text is not a JSON object.
-    """
-    try:
-        arguments = json.loads(text)
-    except json.JSONDecodeError as error:
-        raise typer.BadParameter(f"Arguments must be a JSON object: {error}") from error
-    if not isinstance(arguments, dict):
-        raise typer.BadParameter("Arguments must be a JSON object")
-
-    return arguments
+        return arguments

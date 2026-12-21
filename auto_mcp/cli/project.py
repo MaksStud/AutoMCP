@@ -5,43 +5,57 @@ from typing import Annotated
 
 import typer
 
-from auto_mcp.constants import APP_FILE, DEFAULT_BASE_URL, DEFAULT_OPENAPI_FILE, MAIN_TEMPLATE
+from auto_mcp.constants import (
+    APP_FILE,
+    APP_FILE_CREATED,
+    APP_FILE_EXISTS,
+    BASE_URL_OPTION_HELP,
+    DEFAULT_BASE_URL,
+    DEFAULT_OPENAPI_FILE,
+    MAIN_TEMPLATE,
+    OPENAPI_FILE_OPTION_HELP,
+    PROJECT_APP_HELP,
+)
 
 
-def project_app() -> typer.Typer:
-    """
-    Build the command line used outside a server folder.
+class ProjectCommandLine:
+    """The command line used outside a server folder: only ``init``."""
 
-    :returns: The Typer application with the ``init`` command.
-    """
-    app = typer.Typer(add_completion=False, no_args_is_help=True, help=f"No {APP_FILE} here: create one with `automcp init`.")
+    def build(self) -> typer.Typer:
+        """
+        Build the command line.
 
-    @app.callback()
-    def default() -> None:
-        """Keep ``init`` a named command."""
+        :returns: The Typer application with the ``init`` command.
+        """
+        app = typer.Typer(add_completion=False, no_args_is_help=True, help=PROJECT_APP_HELP)
+        app.callback()(self._default)
+        app.command()(self.init)
 
-    @app.command()
+        return app
+
     def init(
-        openapi_file: Annotated[str, typer.Option(help="OpenAPI JSON file of the API.")] = DEFAULT_OPENAPI_FILE,
-        base_url: Annotated[str, typer.Option(help="Base URL of the API.")] = DEFAULT_BASE_URL,
+        self,
+        openapi_file: Annotated[str, typer.Option(help=OPENAPI_FILE_OPTION_HELP)] = DEFAULT_OPENAPI_FILE,
+        base_url: Annotated[str, typer.Option(help=BASE_URL_OPTION_HELP)] = DEFAULT_BASE_URL,
     ) -> None:
         """Create a main.py for a new MCP server."""
         script = Path.cwd() / APP_FILE
         if script.exists():
-            typer.echo(f"{APP_FILE} already exists", err=True)
+            typer.echo(APP_FILE_EXISTS, err=True)
             raise typer.Exit(1)
 
         script.write_text(MAIN_TEMPLATE.format(openapi_file=openapi_file, base_url=base_url), encoding="utf-8")
-        typer.echo(f"Created {script}")
+        typer.echo(APP_FILE_CREATED.format(path=script))
 
-    return app
+    def _default(self) -> None:
+        """Keep ``init`` a named command."""
 
 
 def main() -> None:
     """Entry point of the ``automcp`` command: run ``./main.py`` with the given arguments, or offer ``init``."""
     script = Path.cwd() / APP_FILE
     if sys.argv[1:2] == ["init"] or not script.exists():
-        project_app()()
+        ProjectCommandLine().build()()
         return
 
     sys.argv = [str(script), *sys.argv[1:]]

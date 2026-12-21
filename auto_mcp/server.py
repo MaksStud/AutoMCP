@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 import typer
 import uvicorn
 
-from auto_mcp.cli.app import build_app
+from auto_mcp.cli.app import ServerCommandLine
 from auto_mcp.constants import (
     DEFAULT_BASE_URL,
     DEFAULT_HOST,
@@ -91,7 +91,7 @@ class AutoMCP:
 
         :returns: The Typer application bound to this server.
         """
-        return build_app(self)
+        return ServerCommandLine(self).build()
 
     def serve(self, is_server: bool | None = None, host: str | None = None, port: int | None = None) -> None:
         """

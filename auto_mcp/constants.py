@@ -55,3 +55,23 @@ REFRESH_OPTION_HELP: str = "Regenerate every tool and discard hand edits."
 MAX_CALLS_OPTION_HELP: str = "API calls the model may make per tool."
 UNKNOWN_SKIP_TOOL: str = "No such tool for --skip-tool: {names}"
 DESCRIPTIONS_FILE_MISSING: str = 'Pass descriptions="overrides.json" to AutoMCP to choose the file that enrich writes.'
+
+SERVER_APP_HELP: str = "MCP server. Without a command it starts serving."
+HTTP_OPTION_HELP: str = "Transport; default from AutoMCP(is_server=...)."
+HOST_OPTION_HELP: str = "Host for HTTP; default from AutoMCP."
+PORT_OPTION_HELP: str = "Port for HTTP; default from AutoMCP."
+TOOL_NAME_HELP: str = "Tool name."
+TOOL_ARGUMENTS_HELP: str = "Arguments as a JSON object."
+ARGUMENTS_NOT_OBJECT: str = "Arguments must be a JSON object"
+NO_PROBLEMS_FOUND: str = "No problems found."
+TOOLS_TABLE_COLUMNS: tuple[str, ...] = ("Tool", "Operation", "Description")
+# Wide enough that long descriptions are not wrapped into many short lines.
+TOOLS_TABLE_WIDTH: int = 200
+
+PROJECT_APP_HELP: str = (
+    f"automcp runs the {APP_FILE} of the current folder. There is no {APP_FILE} here: create one with `automcp init`."
+)
+OPENAPI_FILE_OPTION_HELP: str = "OpenAPI JSON file of the API."
+BASE_URL_OPTION_HELP: str = "Base URL of the API."
+APP_FILE_EXISTS: str = f"{APP_FILE} already exists"
+APP_FILE_CREATED: str = "Created {path}"

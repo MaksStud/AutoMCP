@@ -14,18 +14,28 @@ from auto_mcp.constants import (
 )
 
 
-def register_llm_context(app: typer.Typer, server: Server) -> None:
-    """
-    Add the ``llm-context`` command group.
+class LLMContextCommands:
+    """The ``llm-context`` command group of a server."""
 
-    :param app: The command line to extend.
-    :param server: The server the commands act on.
-    """
-    llm_context = typer.Typer(help=LLM_CONTEXT_HELP)
-    app.add_typer(llm_context, name="llm-context")
+    def __init__(self, server: Server) -> None:
+        """
+        :param server: The server the commands act on.
+        """
+        self._server = server
 
-    @llm_context.command(name="run")
+    def register(self, app: typer.Typer) -> None:
+        """
+        Add the ``llm-context`` group to a command line.
+
+        :param app: The command line to extend.
+        """
+        group = typer.Typer(help=LLM_CONTEXT_HELP)
+        group.command(name="run")(self.run)
+
+        app.add_typer(group, name="llm-context")
+
     def run(
+        self,
         model: Annotated[str | None, typer.Option(help=MODEL_OPTION_HELP)] = None,
         allow_method: Annotated[list[str] | None, typer.Option(help=ALLOW_METHOD_OPTION_HELP)] = None,
         skip_tool: Annotated[list[str] | None, typer.Option(help=SKIP_TOOL_OPTION_HELP)] = None,
@@ -33,5 +43,7 @@ def register_llm_context(app: typer.Typer, server: Server) -> None:
         max_calls: Annotated[int, typer.Option(help=MAX_CALLS_OPTION_HELP)] = DEFAULT_MAX_CALLS,
     ) -> None:
         """Let an LLM study the tools and write better descriptions into the file set as ``descriptions``."""
-        allowed = allow_method or []
-        server.enrich(model, max_calls, {method.lower() for method in allowed}, set(skip_tool or []), refresh)
+        allow_methods = {method.lower() for method in allow_method or []}
+        skip_tools = set(skip_tool or [])
+
+        self._server.enrich(model, max_calls, allow_methods, skip_tools, refresh)
