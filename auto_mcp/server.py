@@ -3,17 +3,23 @@ import json
 import logging
 import sys
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import typer
 import uvicorn
 
 from auto_mcp.cli.app import build_app
-from auto_mcp.constants import DEFAULT_BASE_URL, DEFAULT_ENRICH_MODEL, DEFAULT_HOST, DEFAULT_PORT, SERVER_NAME
-from auto_mcp.descriptions.enrich.agent import Enricher
-from auto_mcp.descriptions.enrich.models import make_model
-from auto_mcp.descriptions.enrich.runner import run_enrich
+from auto_mcp.constants import (
+    DEFAULT_BASE_URL,
+    DEFAULT_HOST,
+    DEFAULT_LLM_MODEL,
+    DEFAULT_PORT,
+    DESCRIPTIONS_FILE_MISSING,
+    LLM_EXTRA_MISSING,
+    SERVER_NAME,
+)
 from auto_mcp.descriptions.overrides import OverridesError, apply_overrides, load_overrides
+from auto_mcp.llm.service import LLMService
 from auto_mcp.openapi.api_client import ApiClient
 from auto_mcp.openapi.loader import OpenAPILoader
 from auto_mcp.openapi.tools import Tool, ToolRegistry
@@ -23,6 +29,9 @@ from auto_mcp.protocol.registry import Registry
 from auto_mcp.protocol.steps import STEPS
 from auto_mcp.transport.stdio import serve_stdio
 from auto_mcp.transport.streamable_http import StreamableHttp
+
+if TYPE_CHECKING:
+    from auto_mcp.descriptions.enrich.service import EnrichService
 
 logger = logging.getLogger("auto_mcp")
 
@@ -41,7 +50,7 @@ class AutoMCP:
         allow_remote_refs: bool = False,
         name: str = SERVER_NAME,
         descriptions: str | None = None,
-        enrich_model: str = DEFAULT_ENRICH_MODEL,
+        llm: LLMService | None = None,
     ) -> None:
         """
         :param is_server: ``True`` to serve over HTTP, ``False`` to talk over stdin/stdout.
@@ -53,7 +62,7 @@ class AutoMCP:
         :param allow_remote_refs: Whether ``$ref`` in the OpenAPI file may be fetched over HTTP(S).
         :param name: Server name reported to the client in ``initialize``.
         :param descriptions: Path to the file with improved tool descriptions: applied on start, written by ``enrich``.
-        :param enrich_model: LangChain model (``provider:model``) used by the ``enrich`` command.
+        :param llm: The chat model of the LLM features; ``None`` for ``DEFAULT_LLM_MODEL``.
         """
         self.name = name
         self._is_server = is_server
@@ -62,7 +71,7 @@ class AutoMCP:
         self._port = port
         self._allow_remote_refs = allow_remote_refs
         self._descriptions = Path(descriptions) if descriptions is not None else None
-        self._enrich_model = enrich_model
+        self._llm = llm if llm is not None else LLMService(DEFAULT_LLM_MODEL)
         self._registry = Registry(STEPS)
         api_client = ApiClient()
         api_client.base_url = base_url
@@ -155,23 +164,37 @@ class AutoMCP:
         """
         Let an LLM write better descriptions for the tools into the ``descriptions`` file.
 
-        :param model: LangChain model as ``provider:model``; ``None`` for the one given to ``AutoMCP``.
+        :param model: LangChain model as ``provider:model``; ``None`` for the ``llm`` given to ``AutoMCP``.
         :param max_calls: API calls the model may make per tool.
         :param allow_methods: Lower-case methods, besides ``get``, whose tools the model may call.
         :param skip_tools: Names of tools the model must not call.
         :param refresh: Regenerate every tool and discard what the file already has.
         """
         if self._descriptions is None:
-            sys.exit("Pass descriptions=\"overrides.json\" to AutoMCP to choose the file that enrich writes.")
+            sys.exit(DESCRIPTIONS_FILE_MISSING)
 
         OpenAPILoader(self._context.tools, self._allow_remote_refs).load(self._openapi_file)
         tools = self._context.tools.list_tools()
-        unknown = skip_tools - {tool.name for tool in tools}
-        if unknown:
-            sys.exit(f"No such tool for --skip-tool: {', '.join(sorted(unknown))}")
 
-        enricher = Enricher(make_model(model or self._enrich_model), self._context.api_client, max_calls)
-        asyncio.run(run_enrich(tools, enricher, self._descriptions, allow_methods, skip_tools, refresh))
+        llm = LLMService(model) if model else self._llm
+        enrich_service = self._enrich_service(llm)
+        enrich_service.run(tools, self._descriptions, max_calls, allow_methods, skip_tools, refresh)
+
+    def _enrich_service(self, llm: LLMService) -> "EnrichService":
+        """
+        Create the service that writes the descriptions.
+
+        :param llm: The chat model to write them with.
+        :returns: The service.
+        :raises SystemExit: if LangChain is not installed.
+        """
+        # Imported here: LangChain is the optional "llm" extra, and serving must work without it.
+        try:
+            from auto_mcp.descriptions.enrich.service import EnrichService
+        except ImportError as error:
+            sys.exit(f"{error}. {LLM_EXTRA_MISSING}")
+
+        return EnrichService(llm, self._context.api_client)
 
     def _load_tools(self) -> None:
         """Register the tools from the OpenAPI file and apply the description overrides, if any."""

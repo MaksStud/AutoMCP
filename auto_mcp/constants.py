@@ -17,7 +17,8 @@ MULTIPART_CONTENT_TYPE: str = "multipart/form-data"
 # In order of preference: the first one an operation offers is used for its request body.
 BODY_CONTENT_TYPES: tuple[str, ...] = (JSON_CONTENT_TYPE, FORM_CONTENT_TYPE, MULTIPART_CONTENT_TYPE)
 
-DEFAULT_ENRICH_MODEL: str = "google_genai:gemini-3.5-flash-lite"
+DEFAULT_LLM_MODEL: str = "google_genai:gemini-3.5-flash-lite"
+LLM_EXTRA_MISSING: str = 'LLM features need: pip install "auto-mcp[llm]"'
 MAX_RESPONSE_CHARS: int = 2000
 MAX_AGENT_TURNS: int = 8
 
@@ -44,3 +45,6 @@ if __name__ == "__main__":
         descriptions="overrides.json",
     ).run()
 """
+
+UNKNOWN_SKIP_TOOL: str = "No such tool for --skip-tool: {names}"
+DESCRIPTIONS_FILE_MISSING: str = 'Pass descriptions="overrides.json" to AutoMCP to choose the file that enrich writes.'
