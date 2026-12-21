@@ -230,6 +230,7 @@ class AutoMCP(Server):
         asyncio.run(StdioTransport(self._process).serve())
 
     def _run_http(self) -> None:
+        """Serve over Streamable HTTP until the process stops."""
         logger.info("MCP server started on http://%s:%s", self._host, self._port)
         app = StreamableHttp(self._process).app
         uvicorn.run(app, host=self._host, port=self._port, log_level="warning")

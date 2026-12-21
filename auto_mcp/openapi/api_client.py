@@ -13,6 +13,7 @@ class ApiClient:
     """Sends the HTTP request that a tool stands for."""
 
     def __init__(self) -> None:
+        """Start without a base URL, default headers or an open HTTP client."""
         self.base_url: str = ""
         self.headers: dict[str, str] = {}
         self._client: httpx.AsyncClient | None = None

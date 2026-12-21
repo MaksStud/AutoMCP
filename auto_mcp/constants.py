@@ -14,6 +14,8 @@ DEFAULT_HOST: str = "127.0.0.1"
 DEFAULT_PORT: int = 8080
 
 REMOTE_REF_TIMEOUT: float = 10.0
+# The operations of an OpenAPI path item that become tools.
+HTTP_METHODS: tuple[str, ...] = ("get", "post", "put", "patch", "delete")
 
 SESSION_HEADER: str = "Mcp-Session-Id"
 SSE_TYPE: str = "text/event-stream"
@@ -53,6 +55,9 @@ OBSERVATIONS_HEADER: str = "Responses of other tools of this API:"
 MAX_SETS_NOTE: str = "Give at most {count} sets of arguments."
 CALL_RESULT: str = "Arguments: {arguments}\n{outcome}"
 API_REQUEST_FAILED: str = "API request failed:"
+INVALID_ARGUMENTS: str = "Invalid arguments:"
+UNKNOWN_TOOL: str = "Unknown tool: {name}"
+BLANK_DESCRIPTION: str = "description is blank"
 SUBMIT_DESCRIPTION_HELP: str = "What the tool does and when to use it."
 SUBMIT_PARAMETERS_HELP: str = "Parameter path -> description."
 ARGUMENT_SETS_HELP: str = "Each item is one set of arguments as a JSON object."

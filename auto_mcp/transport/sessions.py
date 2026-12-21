@@ -31,6 +31,7 @@ class Session:
     """A client session: keeps the server-to-client messages so a stream can be resumed."""
 
     def __init__(self) -> None:
+        """Start a session with a new random id and no events."""
         self.id: str = uuid.uuid4().hex
         self._events: deque[tuple[int, dict[str, Any]]] = deque(maxlen=SESSION_EVENT_LIMIT)
         self._last_event_id: int = 0

@@ -11,10 +11,8 @@ from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 from referencing.retrieval import to_cached_resource
 
-from auto_mcp.constants import BODY_CONTENT_TYPES, JSON_CONTENT_TYPE, REMOTE_REF_TIMEOUT
+from auto_mcp.constants import BODY_CONTENT_TYPES, HTTP_METHODS, JSON_CONTENT_TYPE, REMOTE_REF_TIMEOUT
 from auto_mcp.openapi.tools import Tool, ToolRegistry
-
-HTTP_METHODS: tuple[str, ...] = ("get", "post", "put", "patch", "delete")
 
 
 class OpenAPILoader:
@@ -39,9 +37,13 @@ class OpenAPILoader:
         self._spec = json.loads(path.read_text(encoding="utf-8"))
         self._resolver = self._build_resolver(path)
 
-        for url, path_item in self._spec["paths"].items():
+        path_items = self._spec["paths"].items()
+
+        for url, path_item in path_items:
             path_parameters = path_item.get("parameters", [])
-            for method, operation in path_item.items():
+            operations = path_item.items()
+
+            for method, operation in operations:
                 if method in HTTP_METHODS:
                     parameters = [*path_parameters, *operation.get("parameters", [])]
                     tool = self._build_tool(url, method, {**operation, "parameters": parameters})
@@ -110,6 +112,14 @@ class OpenAPILoader:
         return self._resolve_refs(resolved.contents, resolved.resolver, (*seen, target_id))
 
     def _build_tool(self, url: str, method: str, operation: dict[str, Any]) -> Tool:
+        """
+        Build the tool for one operation.
+
+        :param url: The path of the operation, e.g. ``/pets/{petId}``.
+        :param method: The lower-case HTTP method.
+        :param operation: The operation object, with the path-level parameters already merged in.
+        :returns: The tool; named by ``operationId``, or by the method and path if there is none.
+        """
         operation = self._resolve_refs(operation)
         name = operation.get("operationId") or re.sub(r"\W+", "_", f"{method}_{url}")
         input_schema = self._build_input_schema(operation)
@@ -128,6 +138,12 @@ class OpenAPILoader:
         )
 
     def _build_input_schema(self, operation: dict[str, Any]) -> dict[str, Any]:
+        """
+        Build the JSON Schema of a tool's arguments.
+
+        :param operation: The resolved operation object.
+        :returns: An object schema with one property per parameter, plus ``body`` for the request body.
+        """
         parameters = operation.get("parameters", [])
         properties = {param["name"]: param.get("schema", {}) for param in parameters}
         required = [param["name"] for param in parameters if param.get("required")]

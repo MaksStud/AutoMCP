@@ -3,7 +3,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
 
-from auto_mcp.constants import SUBMIT_DESCRIPTION_HELP, SUBMIT_PARAMETERS_HELP
+from auto_mcp.constants import BLANK_DESCRIPTION, SUBMIT_DESCRIPTION_HELP, SUBMIT_PARAMETERS_HELP
 
 
 class Submission(BaseModel):
@@ -23,7 +23,7 @@ class Submission(BaseModel):
         :raises ValueError: if it is blank.
         """
         if not description.strip():
-            raise ValueError("description is blank")
+            raise ValueError(BLANK_DESCRIPTION)
 
         return description
 

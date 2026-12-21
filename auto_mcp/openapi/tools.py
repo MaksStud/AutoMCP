@@ -21,6 +21,11 @@ class Tool(BaseModel):
     _validator: ArgumentsValidator = PrivateAttr()
 
     def model_post_init(self, __context: Any) -> None:
+        """
+        Compile the argument validator once the tool is built.
+
+        :param __context: Pydantic's validation context; not used.
+        """
         self._validator = ArgumentsValidator(self.input_schema)
 
     def validate_arguments(self, arguments: Any) -> list[str]:
@@ -37,6 +42,7 @@ class ToolRegistry:
     """The only place where all tools are gathered: ``name`` -> tool."""
 
     def __init__(self) -> None:
+        """Start with no tools."""
         self._tools: dict[str, Tool] = {}
 
     def register(self, tool: Tool) -> None:
