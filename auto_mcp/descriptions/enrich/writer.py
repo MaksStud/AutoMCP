@@ -1,16 +1,8 @@
-import logging
-
-from langchain_core.exceptions import OutputParserException
-from langchain_core.messages import HumanMessage, SystemMessage
-from pydantic import ValidationError
-
 from auto_mcp.constants import WRITER_INSTRUCTIONS
 from auto_mcp.descriptions.enrich.prompts import PromptBuilder
 from auto_mcp.descriptions.enrich.submission import Submission
 from auto_mcp.llm.service import LLMService
 from auto_mcp.openapi.tools import Tool
-
-logger = logging.getLogger("auto_mcp")
 
 
 class DescriptionWriter:
@@ -32,11 +24,6 @@ class DescriptionWriter:
         :param calls: Its real calls with their outcomes; empty if it was not called.
         :returns: The descriptions, or ``None`` if the model gave no valid answer.
         """
-        structured = self._llm.model.with_structured_output(Submission)
-        messages = [SystemMessage(WRITER_INSTRUCTIONS), HumanMessage(self._prompts.writing(tool, calls))]
+        prompt = self._prompts.writing(tool, calls)
 
-        try:
-            return await structured.ainvoke(messages)
-        except (OutputParserException, ValidationError) as error:
-            logger.warning("No valid descriptions for %s: %s", tool.name, error)
-            return None
+        return await self._llm.ask(Submission, WRITER_INSTRUCTIONS, prompt)

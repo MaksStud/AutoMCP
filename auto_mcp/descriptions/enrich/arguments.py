@@ -1,17 +1,12 @@
 import json
-import logging
 from typing import Any
 
-from langchain_core.exceptions import OutputParserException
-from langchain_core.messages import HumanMessage, SystemMessage
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field
 
 from auto_mcp.constants import ARGUMENT_SETS_HELP, PLANNER_INSTRUCTIONS, SPEC_VALUE_KEYS
 from auto_mcp.descriptions.enrich.prompts import PromptBuilder
 from auto_mcp.llm.service import LLMService
 from auto_mcp.openapi.tools import Tool
-
-logger = logging.getLogger("auto_mcp")
 
 
 class ArgumentSets(BaseModel):
@@ -107,14 +102,8 @@ class ArgumentPlanner:
         :param max_calls: How many sets to ask for.
         :returns: The proposed sets that fit the input schema.
         """
-        structured = self._llm.model.with_structured_output(ArgumentSets)
-        messages = [SystemMessage(PLANNER_INSTRUCTIONS), HumanMessage(self._prompts.planning(tool, observations, max_calls))]
-
-        try:
-            answer = await structured.ainvoke(messages)
-        except (OutputParserException, ValidationError) as error:
-            logger.warning("No arguments proposed for %s: %s", tool.name, error)
-            return []
+        prompt = self._prompts.planning(tool, observations, max_calls)
+        answer = await self._llm.ask(ArgumentSets, PLANNER_INSTRUCTIONS, prompt)
         if answer is None:
             return []
 
