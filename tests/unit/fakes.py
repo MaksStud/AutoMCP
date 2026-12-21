@@ -1,49 +1,53 @@
 from typing import Any
 
-from langchain_core.messages import AIMessage, BaseMessage
+from langchain_core.messages import BaseMessage
+from pydantic import BaseModel
 
 
 class FakeModel:
-    """Chat model stand-in that replays scripted replies and records what it was sent."""
+    """Chat model stand-in that replays scripted structured answers and records what it was asked."""
 
-    def __init__(self, replies: list[AIMessage]) -> None:
+    def __init__(self, replies: list[BaseModel | Exception | None]) -> None:
         """
-        :param replies: The messages to return, one per ``ainvoke``.
+        :param replies: The answers to return, one per request; an exception is raised instead of returned.
         """
         self.replies = list(replies)
         self.calls: list[list[BaseMessage]] = []
-        self.bound_names: list[str] = []
+        self.schemas: list[type[BaseModel]] = []
+        self._schema: type[BaseModel] | None = None
 
-    def bind_tools(self, tools: list[dict[str, Any]]) -> "FakeModel":
+    def with_structured_output(self, schema: type[BaseModel]) -> "FakeModel":
         """
-        Remember which tools were offered.
+        Remember which answer shape was asked for.
 
-        :param tools: Tool definitions as dicts with a ``name``.
+        :param schema: The Pydantic model of the answer.
         :returns: This model.
         """
-        self.bound_names = [tool["name"] for tool in tools]
+        self._schema = schema
 
         return self
 
-    async def ainvoke(self, messages: list[BaseMessage]) -> AIMessage:
+    async def ainvoke(self, messages: list[BaseMessage]) -> Any:
         """
-        Record the conversation and return the next scripted reply.
+        Record the request and return the next scripted answer.
 
-        :param messages: The conversation so far.
-        :returns: The next scripted reply.
+        :param messages: The request.
+        :returns: The next scripted answer.
+        :raises Exception: if the next scripted answer is an exception.
         """
         self.calls.append(list(messages))
+        self.schemas.append(self._schema)
+        reply = self.replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
 
-        return self.replies.pop(0)
+        return reply
 
+    def prompt(self, index: int = -1) -> str:
+        """
+        Return the text of the last message of one request.
 
-def call(name: str, args: dict[str, Any], call_id: str = "1") -> AIMessage:
-    """
-    Build a model reply that calls one tool.
-
-    :param name: The tool name.
-    :param args: The tool arguments.
-    :param call_id: The tool call id.
-    :returns: The reply message.
-    """
-    return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": call_id}])
+        :param index: Which request, ``-1`` for the last one.
+        :returns: The content of that request's last message.
+        """
+        return self.calls[index][-1].content

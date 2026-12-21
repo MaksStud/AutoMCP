@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -10,6 +11,7 @@ from auto_mcp.constants import (
     MAX_CALLS_OPTION_HELP,
     MODEL_OPTION_HELP,
     REFRESH_OPTION_HELP,
+    SAMPLES_OPTION_HELP,
     SKIP_TOOL_OPTION_HELP,
 )
 
@@ -41,9 +43,10 @@ class LLMContextCommands:
         skip_tool: Annotated[list[str] | None, typer.Option(help=SKIP_TOOL_OPTION_HELP)] = None,
         refresh: Annotated[bool, typer.Option(help=REFRESH_OPTION_HELP)] = False,
         max_calls: Annotated[int, typer.Option(help=MAX_CALLS_OPTION_HELP)] = DEFAULT_MAX_CALLS,
+        samples: Annotated[Path | None, typer.Option(exists=True, dir_okay=False, help=SAMPLES_OPTION_HELP)] = None,
     ) -> None:
         """Let an LLM study the tools and write better descriptions into the file set as ``descriptions``."""
         allow_methods = {method.lower() for method in allow_method or []}
         skip_tools = set(skip_tool or [])
 
-        self._server.enrich(model, max_calls, allow_methods, skip_tools, refresh)
+        self._server.enrich(model, max_calls, allow_methods, skip_tools, refresh, samples)

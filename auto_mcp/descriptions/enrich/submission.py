@@ -3,23 +3,14 @@ from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
 
-from auto_mcp.constants import SUBMIT_DESCRIPTION_HELP, SUBMIT_PARAMETERS_HELP, SUBMIT_TOOL_DESCRIPTION, SUBMIT_TOOL_NAME
+from auto_mcp.constants import SUBMIT_DESCRIPTION_HELP, SUBMIT_PARAMETERS_HELP
 
 
 class Submission(BaseModel):
-    """The final descriptions the model hands in with the ``submit`` tool."""
+    """The descriptions the model writes for one tool."""
 
     description: str = Field(description=SUBMIT_DESCRIPTION_HELP)
     parameters: dict[str, str] = Field(default_factory=dict, description=SUBMIT_PARAMETERS_HELP)
-
-    @classmethod
-    def tool_definition(cls) -> dict[str, Any]:
-        """
-        Describe ``submit`` as a tool the model can call.
-
-        :returns: The tool's name, description and the JSON Schema of this model as its parameters.
-        """
-        return {"name": SUBMIT_TOOL_NAME, "description": SUBMIT_TOOL_DESCRIPTION, "parameters": cls.model_json_schema()}
 
     @field_validator("description")
     @classmethod

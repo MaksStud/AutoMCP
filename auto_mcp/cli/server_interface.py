@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from pathlib import Path
 from typing import Any
 
 from auto_mcp.openapi.tools import Tool
@@ -18,7 +19,9 @@ class Server(ABC):
         """
 
     @abstractmethod
-    def enrich(self, model: str | None, max_calls: int, allow_methods: set[str], skip_tools: set[str], refresh: bool) -> None:
+    def enrich(
+        self, model: str | None, max_calls: int, allow_methods: set[str], skip_tools: set[str], refresh: bool, samples: Path | None
+    ) -> None:
         """
         Generate better tool descriptions with an LLM.
 
@@ -27,6 +30,7 @@ class Server(ABC):
         :param allow_methods: Lower-case methods, besides ``get``, whose tools the model may call.
         :param skip_tools: Names of tools the model must not call.
         :param refresh: Regenerate every tool and discard what the file already has.
+        :param samples: JSON file with argument sets to try per tool; ``None`` for none.
         """
 
     @abstractmethod

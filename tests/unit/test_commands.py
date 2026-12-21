@@ -9,7 +9,9 @@ from typer.testing import CliRunner
 
 from auto_mcp import AutoMCP, LLMService
 from auto_mcp.cli.project import main
-from tests.unit.fakes import FakeModel, call
+from auto_mcp.descriptions.enrich.arguments import ArgumentSets
+from auto_mcp.descriptions.enrich.submission import Submission
+from tests.unit.fakes import FakeModel
 
 PARAMETER = {"name": "petId", "in": "path", "required": True, "schema": {"type": "integer"}}
 SPEC = {"paths": {
@@ -42,7 +44,7 @@ def run_llm_context(
 def test_llm_context_run_writes_the_descriptions_file(write_json: Callable[[str, dict[str, Any]], Path], tmp_path: Path) -> None:
     """``llm-context run`` describes every tool and writes the file given as ``descriptions``."""
     out = tmp_path / "overrides.json"
-    model = FakeModel([call("submit", SUBMIT), call("submit", SUBMIT)])
+    model = FakeModel([Submission(**SUBMIT), Submission(**SUBMIT)])
 
     result = run_llm_context(model, write_json, ["--skip-tool", "getPet", "--skip-tool", "getOther"], out)
 
@@ -53,8 +55,8 @@ def test_llm_context_run_writes_the_descriptions_file(write_json: Callable[[str,
 def test_llm_context_run_uses_server_headers_and_skips_named_tools(
     write_json: Callable[[str, dict[str, Any]], Path], tmp_path: Path, mock_api: list[httpx.Request]
 ) -> None:
-    """The model's API calls carry the headers given to ``AutoMCP``; a skipped tool is not called."""
-    model = FakeModel([call("call_api", {"petId": 1}), call("submit", SUBMIT), call("submit", SUBMIT)])
+    """The API calls carry the headers given to ``AutoMCP``; a skipped tool is not called."""
+    model = FakeModel([ArgumentSets(sets=['{"petId": 1}']), Submission(**SUBMIT), Submission(**SUBMIT)])
 
     result = run_llm_context(model, write_json, ["--skip-tool", "getOther"], tmp_path / "o.json")
 
