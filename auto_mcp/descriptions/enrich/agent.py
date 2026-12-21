@@ -5,8 +5,8 @@ from typing import Any
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
+from pydantic import ValidationError
 
-from auto_mcp.openapi.api_client import ApiClient
 from auto_mcp.constants import (
     CALL_API_UNAVAILABLE,
     CALL_LIMIT_REACHED,
@@ -18,22 +18,11 @@ from auto_mcp.constants import (
     SUBMIT_REJECTED,
     SUBMIT_TOOL_NAME,
 )
+from auto_mcp.descriptions.enrich.submission import Submission
+from auto_mcp.openapi.api_client import ApiClient
 from auto_mcp.openapi.tools import Tool
 
 logger = logging.getLogger("auto_mcp")
-
-SUBMIT_TOOL: dict[str, Any] = {
-    "name": SUBMIT_TOOL_NAME,
-    "description": "Submit the final descriptions. Ends the task.",
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "description": {"type": "string", "description": "What the tool does and when to use it."},
-            "parameters": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Parameter path -> description."},
-        },
-        "required": ["description"],
-    },
-}
 
 
 @dataclass
@@ -131,9 +120,10 @@ class Enricher:
         :param may_call: Whether ``call_api`` is offered at all.
         :returns: ``submit``, plus ``call_api`` if allowed.
         """
+        submit = Submission.tool_definition()
         call_api = {"name": "call_api", "description": f"Call {tool.method.upper()} {tool.path} with these arguments.", "parameters": tool.input_schema}
 
-        return [SUBMIT_TOOL, call_api] if may_call else [SUBMIT_TOOL]
+        return [submit, call_api] if may_call else [submit]
 
     def _brief(self, tool: Tool) -> str:
         """
@@ -154,32 +144,12 @@ class Enricher:
         :param args: What the model passed to ``submit``.
         :returns: ``{"description": str, "parameters": {path: str}}``, or ``None`` if the description is missing or blank.
         """
-        description = args.get("description")
-        if not isinstance(description, str) or not description.strip():
+        try:
+            submission = Submission.model_validate(args)
+        except ValidationError:
             return None
 
-        return {"description": description, "parameters": self._clean_parameters(args.get("parameters"))}
-
-    def _clean_parameters(self, raw: Any) -> dict[str, str]:
-        """
-        Keep only usable parameter descriptions.
-
-        :param raw: The ``parameters`` argument: an object, or JSON text of one, as some providers send it.
-        :returns: Path -> text; values given as ``{"description": text}`` are unwrapped, anything else is dropped.
-        """
-        if isinstance(raw, str):
-            try:
-                raw = json.loads(raw)
-            except json.JSONDecodeError:
-                return {}
-        if not isinstance(raw, dict):
-            return {}
-
-        entries = raw.items()
-        texts = {path: value.get("description") if isinstance(value, dict) else value for path, value in entries}
-        usable = texts.items()
-
-        return {path: text for path, text in usable if isinstance(text, str) and text.strip()}
+        return submission.model_dump()
 
     async def _answer_call(self, run: Run, arguments: dict[str, Any]) -> str:
         """
