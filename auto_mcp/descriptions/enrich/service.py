@@ -28,6 +28,7 @@ class EnrichService:
         :param samples_file: JSON file with argument sets to try per tool; ``None`` for none.
         :raises SystemExit: if the samples file is not a mapping of tool names to argument sets.
         """
+        self._api_client = api_client
         prompts = PromptBuilder()
         samples = self._load_samples(samples_file) if samples_file is not None else {}
 
@@ -52,7 +53,25 @@ class EnrichService:
         if unknown:
             sys.exit(UNKNOWN_SKIP_TOOL.format(names=", ".join(sorted(unknown))))
 
-        asyncio.run(self.enrich_all(tools, out, max_calls, allow_methods, skip_tools, refresh))
+        asyncio.run(self._enrich_all_and_close(tools, out, max_calls, allow_methods, skip_tools, refresh))
+
+    async def _enrich_all_and_close(
+        self, tools: list[Tool], out: Path, max_calls: int, allow_methods: set[str], skip_tools: set[str], refresh: bool
+    ) -> None:
+        """
+        Run ``enrich_all`` and close the API client afterwards.
+
+        :param tools: The tools to describe.
+        :param out: The descriptions file.
+        :param max_calls: API calls per tool.
+        :param allow_methods: Lower-case methods, besides ``get``, whose tools may be called.
+        :param skip_tools: Names of tools that must not be called.
+        :param refresh: Describe every tool again, discarding entries already in the file.
+        """
+        try:
+            await self.enrich_all(tools, out, max_calls, allow_methods, skip_tools, refresh)
+        finally:
+            await self._api_client.aclose()
 
     async def enrich_all(
         self, tools: list[Tool], out: Path, max_calls: int, allow_methods: set[str], skip_tools: set[str], refresh: bool

@@ -133,9 +133,21 @@ class AutoMCP(Server):
         """
         self._load_tools()
         request = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}}
-        response = asyncio.run(self._process(json.dumps(request)))
+        response = asyncio.run(self._process_once(json.dumps(request)))
 
         return response["result"]
+
+    async def _process_once(self, raw_message: str) -> dict[str, Any] | None:
+        """
+        Handle one message of a one-shot command and close the API client afterwards.
+
+        :param raw_message: The message text.
+        :returns: The response, or ``None`` for a notification.
+        """
+        try:
+            return await self._process(raw_message)
+        finally:
+            await self._context.api_client.aclose()
 
     def check(self) -> list[str]:
         """
