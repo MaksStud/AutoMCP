@@ -3,28 +3,35 @@ import json
 import uuid
 from collections import deque
 from collections.abc import AsyncIterator
+from dataclasses import dataclass
 from typing import Any
 
 from auto_mcp.constants import SESSION_EVENT_LIMIT, SSE_KEEPALIVE_SECONDS
 
 
-def format_event(message: dict[str, Any], event_id: int | None = None) -> str:
-    """
-    Format a JSON-RPC message as one Server-Sent Event.
+@dataclass(frozen=True)
+class SseEvent:
+    """A JSON-RPC message sent as one Server-Sent Event."""
 
-    :param message: The JSON-RPC message to send.
-    :param event_id: The event id the client can resume from; omitted if ``None``.
-    :returns: The event text, ending with a blank line.
-    """
-    id_line = f"id: {event_id}\n" if event_id is not None else ""
+    message: dict[str, Any]
+    event_id: int | None = None
 
-    return f"{id_line}data: {json.dumps(message, ensure_ascii=False)}\n\n"
+    def render(self) -> str:
+        """
+        Format the event for the stream.
+
+        :returns: The event text, ending with a blank line; without an ``id`` line if ``event_id`` is ``None``.
+        """
+        id_line = f"id: {self.event_id}\n" if self.event_id is not None else ""
+
+        return f"{id_line}data: {json.dumps(self.message, ensure_ascii=False)}\n\n"
 
 
 class Session:
     """A client session: keeps the server-to-client messages so a stream can be resumed."""
 
     def __init__(self) -> None:
+        """Start a session with a new random id and no events."""
         self.id: str = uuid.uuid4().hex
         self._events: deque[tuple[int, dict[str, Any]]] = deque(maxlen=SESSION_EVENT_LIMIT)
         self._last_event_id: int = 0
@@ -54,7 +61,7 @@ class Session:
             pending = [event for event in self._events if event[0] > cursor]
             for event_id, message in pending:
                 cursor = event_id
-                yield format_event(message, event_id)
+                yield SseEvent(message, event_id).render()
 
             async with self._changed:
                 try:

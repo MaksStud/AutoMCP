@@ -18,7 +18,7 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 
 [project.scripts]
-automcp = "auto_mcp.cli.project:main"
+automcp = "auto_mcp.cli.project:ProjectCommandLine.main"
 
 [tool.setuptools.packages.find]
 include = ["auto_mcp*"]

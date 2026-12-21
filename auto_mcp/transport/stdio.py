@@ -5,18 +5,23 @@ import sys
 from auto_mcp.transport.streamable_http import Process
 
 
-async def serve_stdio(process: Process) -> None:
-    """
-    Read JSON-RPC messages line by line from stdin and write the responses to stdout.
+class StdioTransport:
+    """MCP over stdin/stdout: one JSON-RPC message per line."""
 
-    :param process: Coroutine that handles one raw message and returns the response, if any.
-    """
-    sys.stdin.reconfigure(encoding="utf-8")
-    sys.stdout.reconfigure(encoding="utf-8")
-    loop = asyncio.get_running_loop()
+    def __init__(self, process: Process) -> None:
+        """
+        :param process: Coroutine that handles one raw message and returns the response, if any.
+        """
+        self._process = process
 
-    while line := await loop.run_in_executor(None, sys.stdin.readline):
-        response = await process(line)
-        if response is not None:
-            sys.stdout.write(json.dumps(response, ensure_ascii=False) + "\n")
-            sys.stdout.flush()
+    async def serve(self) -> None:
+        """Read messages from stdin until it closes and write the responses to stdout."""
+        sys.stdin.reconfigure(encoding="utf-8")
+        sys.stdout.reconfigure(encoding="utf-8")
+        loop = asyncio.get_running_loop()
+
+        while line := await loop.run_in_executor(None, sys.stdin.readline):
+            response = await self._process(line)
+            if response is not None:
+                sys.stdout.write(json.dumps(response, ensure_ascii=False) + "\n")
+                sys.stdout.flush()

@@ -10,6 +10,10 @@ class Lifecycle(ABC):
     method: str
 
     def __init__(self, request: dict[str, Any], context: ServerContext) -> None:
+        """
+        :param request: The JSON-RPC request this step answers.
+        :param context: The shared state of the server.
+        """
         self.context: ServerContext = context
         self.id: int | str = request["id"]
         self.params: dict[str, Any] = request.get("params", {})

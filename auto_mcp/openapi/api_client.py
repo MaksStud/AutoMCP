@@ -1,3 +1,4 @@
+import asyncio
 import json
 from typing import Any
 from urllib.parse import quote
@@ -12,8 +13,11 @@ class ApiClient:
     """Sends the HTTP request that a tool stands for."""
 
     def __init__(self) -> None:
+        """Start without a base URL, default headers or an open HTTP client."""
         self.base_url: str = ""
         self.headers: dict[str, str] = {}
+        self._client: httpx.AsyncClient | None = None
+        self._loop: asyncio.AbstractEventLoop | None = None
 
     async def call(self, tool: Tool, arguments: dict[str, Any]) -> httpx.Response:
         """
@@ -23,17 +27,40 @@ class ApiClient:
         :param arguments: Argument values given by the LLM, keyed by parameter name.
         :returns: The API response.
         """
-        raw_path_params = self._pick(tool, arguments, "path")
-        path_params = {name: quote(str(value), safe="") for name, value in raw_path_params.items()}
-        query_params = self._pick(tool, arguments, "query")
-        header_params = self._pick(tool, arguments, "header")
-        headers = {**self.headers, **{name: str(value) for name, value in header_params.items()}}
+        params = self._group_by_location(tool, arguments)
+        path_params = {name: quote(str(value), safe="") for name, value in params["path"].items()}
+        headers = {**self.headers, **{name: str(value) for name, value in params["header"].items()}}
         url = f"{self.base_url}{tool.path.format(**path_params)}"
 
         body = self._encode_body(tool.body_content_type, arguments.get("body"))
+        client = self._current_client()
 
-        async with httpx.AsyncClient() as client:
-            return await client.request(tool.method, url, params=query_params, headers=headers, **body)
+        return await client.request(tool.method, url, params=params["query"], headers=headers, **body)
+
+    async def aclose(self) -> None:
+        """Close the shared HTTP client, if one is open."""
+        if self._client is None:
+            return
+
+        await self._client.aclose()
+        self._client = None
+        self._loop = None
+
+    def _current_client(self) -> httpx.AsyncClient:
+        """
+        Give the HTTP client shared by the calls of the running event loop.
+
+        An ``httpx.AsyncClient`` cannot be used across event loops, and each one-shot command runs its own,
+        so a new loop gets a new client.
+
+        :returns: The client.
+        """
+        loop = asyncio.get_running_loop()
+        if self._client is None or self._loop is not loop:
+            self._client = httpx.AsyncClient()
+            self._loop = loop
+
+        return self._client
 
     def _encode_body(self, content_type: str, body: Any) -> dict[str, Any]:
         """
@@ -63,9 +90,20 @@ class ApiClient:
         """
         return json.dumps(value) if isinstance(value, (dict, list)) else str(value)
 
-    def _pick(self, tool: Tool, arguments: dict[str, Any], location: str) -> dict[str, Any]:
-        return {
-            name: value
-            for name, value in arguments.items()
-            if tool.param_locations.get(name) == location
-        }
+    def _group_by_location(self, tool: Tool, arguments: dict[str, Any]) -> dict[str, dict[str, Any]]:
+        """
+        Split the arguments by where the operation expects them, in one pass.
+
+        :param tool: The tool whose parameter locations are used.
+        :param arguments: Argument values keyed by parameter name.
+        :returns: ``path``, ``query`` and ``header`` -> name -> value; other arguments, such as ``body``, are left out.
+        """
+        groups: dict[str, dict[str, Any]] = {"path": {}, "query": {}, "header": {}}
+        entries = arguments.items()
+
+        for name, value in entries:
+            location = tool.param_locations.get(name)
+            if location in groups:
+                groups[location][name] = value
+
+        return groups

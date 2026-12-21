@@ -2,7 +2,8 @@ from collections.abc import Iterable
 from typing import Any
 
 from auto_mcp.protocol.context import ServerContext
-from auto_mcp.protocol.errors import METHOD_NOT_FOUND, build_error
+from auto_mcp.constants import METHOD_NOT_FOUND, METHOD_NOT_FOUND_MESSAGE
+from auto_mcp.protocol.errors import JsonRpcError
 from auto_mcp.protocol.step import Lifecycle
 
 
@@ -26,5 +27,5 @@ class Registry:
         method = request["method"]
         step = self._steps.get(method)
         if step is None:
-            return build_error(request["id"], METHOD_NOT_FOUND, f"Method not found: {method}")
+            return JsonRpcError(METHOD_NOT_FOUND, METHOD_NOT_FOUND_MESSAGE.format(method=method)).response(request["id"])
         return await step(request, context).to_dict()
