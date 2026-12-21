@@ -10,6 +10,7 @@ from auto_mcp.openapi.api_client import ApiClient
 from auto_mcp.constants import (
     CALL_API_UNAVAILABLE,
     CALL_LIMIT_REACHED,
+    DEFAULT_MAX_CALLS,
     INSTRUCTIONS,
     MAX_AGENT_TURNS,
     MAX_RESPONSE_CHARS,
@@ -48,7 +49,7 @@ class Run:
 class Enricher:
     """Lets a chat model study one tool, optionally by calling the real API, and write its descriptions."""
 
-    def __init__(self, model: BaseChatModel, api_client: ApiClient, max_calls: int = 3) -> None:
+    def __init__(self, model: BaseChatModel, api_client: ApiClient, max_calls: int = DEFAULT_MAX_CALLS) -> None:
         """
         :param model: A LangChain chat model that supports tool calling.
         :param api_client: Client used to run the API calls the model asks for.
