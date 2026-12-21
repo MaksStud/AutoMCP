@@ -1,13 +1,19 @@
+from dataclasses import dataclass
 from typing import Any
 
 
-def build_error(request_id: int | str | None, code: int, message: str) -> dict[str, Any]:
-    """
-    Retrieve a JSON-RPC error response.
+@dataclass(frozen=True)
+class JsonRpcError:
+    """A JSON-RPC 2.0 error: a standard code and a short message for the client."""
 
-    :param request_id: the request ID; ``None`` if the request could not be read.
-    :param code: The JSON-RPC error code.
-    :param message: A brief description of the error for the client.
-    :returns: A response with ``error`` instead of ``result``.
-    """
-    return {"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": message}}
+    code: int
+    message: str
+
+    def response(self, request_id: int | str | None) -> dict[str, Any]:
+        """
+        Build the error response to a request.
+
+        :param request_id: The request ID; ``None`` if the request could not be read.
+        :returns: A response with ``error`` instead of ``result``.
+        """
+        return {"jsonrpc": "2.0", "id": request_id, "error": {"code": self.code, "message": self.message}}

@@ -10,7 +10,7 @@ from auto_mcp.descriptions.enrich.arguments import ArgumentPlanner
 from auto_mcp.descriptions.enrich.probe import ApiProbe
 from auto_mcp.descriptions.enrich.prompts import PromptBuilder
 from auto_mcp.descriptions.enrich.writer import DescriptionWriter
-from auto_mcp.descriptions.overrides import ToolOverrides, load_overrides
+from auto_mcp.descriptions.overrides import DescriptionOverrides, ToolOverrides
 from auto_mcp.llm.service import LLMService
 from auto_mcp.openapi.api_client import ApiClient
 from auto_mcp.openapi.tools import Tool
@@ -88,7 +88,7 @@ class EnrichService:
         :param skip_tools: Names of tools that must not be called.
         :param refresh: Describe every tool again, discarding entries already in the file.
         """
-        results: ToolOverrides = load_overrides(out) if out.exists() and not refresh else {}
+        results: ToolOverrides = DescriptionOverrides().load(out) if out.exists() and not refresh else {}
         observations: list[str] = []
         ordered = sorted(tools, key=self._planner.needs_model)
 

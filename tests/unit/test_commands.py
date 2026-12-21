@@ -8,7 +8,7 @@ import pytest
 from typer.testing import CliRunner
 
 from auto_mcp import AutoMCP, LLMService
-from auto_mcp.cli.project import main
+from auto_mcp.cli.project import ProjectCommandLine
 from auto_mcp.descriptions.enrich.arguments import ArgumentSets
 from auto_mcp.descriptions.enrich.submission import Submission
 from tests.unit.fakes import FakeModel
@@ -89,7 +89,7 @@ def test_automcp_runs_main_py_of_the_current_directory(monkeypatch: pytest.Monke
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("sys.argv", ["automcp", "llm-context", "run"])
 
-    main()
+    ProjectCommandLine.main()
 
     assert capsys.readouterr().out.strip() == "__main__ ['llm-context', 'run']"
 
@@ -100,6 +100,6 @@ def test_automcp_without_main_py_only_knows_init(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr("sys.argv", ["automcp", "tools"])
 
     with pytest.raises(SystemExit) as exit_info:
-        main()
+        ProjectCommandLine.main()
 
     assert exit_info.value.code != 0

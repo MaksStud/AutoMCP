@@ -21,16 +21,16 @@ from auto_mcp.constants import (
     SERVER_NAME,
 )
 from auto_mcp.descriptions.enrich.service import EnrichService
-from auto_mcp.descriptions.overrides import OverridesError, apply_overrides, load_overrides
+from auto_mcp.descriptions.overrides import DescriptionOverrides, OverridesError
 from auto_mcp.llm.service import LLMService
 from auto_mcp.openapi.api_client import ApiClient
 from auto_mcp.openapi.loader import OpenAPILoader
 from auto_mcp.openapi.tools import Tool, ToolRegistry
 from auto_mcp.protocol.context import ServerContext
-from auto_mcp.protocol.errors import build_error
+from auto_mcp.protocol.errors import JsonRpcError
 from auto_mcp.protocol.registry import Registry
 from auto_mcp.protocol.steps import STEPS
-from auto_mcp.transport.stdio import serve_stdio
+from auto_mcp.transport.stdio import StdioTransport
 from auto_mcp.transport.streamable_http import StreamableHttp
 
 logger = logging.getLogger("auto_mcp")
@@ -73,6 +73,7 @@ class AutoMCP(Server):
         self._descriptions = Path(descriptions) if descriptions is not None else None
         self._llm = llm if llm is not None else LLMService(DEFAULT_LLM_MODEL)
         self._registry = Registry(STEPS)
+        self._overrides = DescriptionOverrides()
         api_client = ApiClient()
         api_client.base_url = base_url
         api_client.headers = headers if headers is not None else {}
@@ -166,11 +167,11 @@ class AutoMCP(Server):
             return []
 
         try:
-            overrides = load_overrides(self._descriptions)
+            overrides = self._overrides.load(self._descriptions)
         except OverridesError as error:
             return [str(error)]
 
-        return apply_overrides(self._context.tools, overrides)
+        return self._overrides.apply(self._context.tools, overrides)
 
     def enrich(
         self, model: str | None, max_calls: int, allow_methods: set[str], skip_tools: set[str], refresh: bool, samples: Path | None
@@ -204,7 +205,8 @@ class AutoMCP(Server):
             logger.warning("%s does not exist yet: run `automcp llm-context run` to generate it", self._descriptions)
             return
 
-        apply_overrides(self._context.tools, load_overrides(self._descriptions))
+        overrides = self._overrides.load(self._descriptions)
+        self._overrides.apply(self._context.tools, overrides)
 
     async def _process(self, raw_message: str) -> dict[str, Any] | None:
         """
@@ -216,7 +218,7 @@ class AutoMCP(Server):
         try:
             request = json.loads(raw_message)
         except json.JSONDecodeError:
-            return build_error(None, PARSE_ERROR, PARSE_ERROR_MESSAGE)
+            return JsonRpcError(PARSE_ERROR, PARSE_ERROR_MESSAGE).response(None)
         if "id" not in request:
             return None
 
@@ -225,7 +227,7 @@ class AutoMCP(Server):
     def _run_stdio(self) -> None:
         """Serve over stdin/stdout until stdin closes."""
         logger.info("MCP server started over stdio")
-        asyncio.run(serve_stdio(self._process))
+        asyncio.run(StdioTransport(self._process).serve())
 
     def _run_http(self) -> None:
         logger.info("MCP server started on http://%s:%s", self._host, self._port)

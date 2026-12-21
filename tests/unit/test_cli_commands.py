@@ -9,7 +9,7 @@ from typer.testing import CliRunner, Result
 from auto_mcp import AutoMCP
 from auto_mcp.cli.project import ProjectCommandLine
 from auto_mcp.constants import APP_FILE
-from auto_mcp.descriptions.overrides import apply_overrides
+from auto_mcp.descriptions.overrides import DescriptionOverrides
 
 WriteJson = Callable[[str, dict[str, Any]], Path]
 PARAMETER = {"name": "petId", "in": "path", "required": True, "schema": {"type": "integer"}}
@@ -154,10 +154,10 @@ def test_commands_without_main_py_point_to_init(tmp_path: Path, monkeypatch: pyt
 
 
 def test_overrides_problems_are_returned(write_json: WriteJson) -> None:
-    """``apply_overrides`` reports what it skipped so ``check`` can show it."""
+    """``DescriptionOverrides.apply`` reports what it skipped so ``check`` can show it."""
     server = make(write_json)
     server._load_tools()
 
-    problems = apply_overrides(server._context.tools, {"gone": {}})
+    problems = DescriptionOverrides().apply(server._context.tools, {"gone": {}})
 
     assert problems == ["Override for unknown tool gone skipped"]

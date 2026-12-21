@@ -9,8 +9,8 @@ from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 
 from auto_mcp.constants import INVALID_REQUEST, SESSION_HEADER, SSE_NOT_ACCEPTED_MESSAGE, SSE_TYPE
-from auto_mcp.protocol.errors import build_error
-from auto_mcp.transport.sessions import Session, format_event
+from auto_mcp.protocol.errors import JsonRpcError
+from auto_mcp.transport.sessions import Session, SseEvent
 
 Process = Callable[[str], Awaitable[dict[str, Any] | None]]
 
@@ -142,7 +142,7 @@ class StreamableHttp:
         :param message: The JSON-RPC response.
         :returns: An iterator with a single SSE chunk.
         """
-        yield format_event(message)
+        yield SseEvent(message).render()
 
     def _open_stream(self, request: Request, session: Session) -> Response:
         """
@@ -153,7 +153,7 @@ class StreamableHttp:
         :returns: The streaming response, or ``406`` if the client does not accept SSE.
         """
         if SSE_TYPE not in request.headers.get("accept", ""):
-            return JSONResponse(build_error(None, INVALID_REQUEST, SSE_NOT_ACCEPTED_MESSAGE.format(sse_type=SSE_TYPE)), status_code=406)
+            return JSONResponse(JsonRpcError(INVALID_REQUEST, SSE_NOT_ACCEPTED_MESSAGE.format(sse_type=SSE_TYPE)).response(None), status_code=406)
 
         events = session.stream(request.headers.get("last-event-id"))
 

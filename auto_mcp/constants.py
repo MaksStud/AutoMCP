@@ -99,3 +99,11 @@ OPENAPI_FILE_OPTION_HELP: str = "OpenAPI JSON file of the API."
 BASE_URL_OPTION_HELP: str = "Base URL of the API."
 APP_FILE_EXISTS: str = f"{APP_FILE} already exists"
 APP_FILE_CREATED: str = "Created {path}"
+
+OVERRIDES_UNREADABLE: str = "Cannot read overrides file {path}: {error}"
+OVERRIDES_WRONG_SHAPE: str = 'Overrides file {path} must look like {{"tools": {{"<tool>": {{...}}}}}}'
+OVERRIDE_UNKNOWN_TOOL: str = "Override for unknown tool {name} skipped"
+OVERRIDE_DESCRIPTION_NOT_TEXT: str = "Override for {name} description skipped: it must be a non-empty string"
+OVERRIDE_PARAMETERS_NOT_OBJECT: str = "Override parameters of {name} skipped: they must be an object"
+OVERRIDE_NO_SUCH_PROPERTY: str = "Override for {label} skipped: no such property"
+OVERRIDE_NOT_TEXT: str = "Override for {label} skipped: it must be a non-empty string"

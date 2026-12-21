@@ -55,14 +55,14 @@ class ProjectCommandLine:
     def _default(self) -> None:
         """Keep ``init`` a named command."""
 
+    @classmethod
+    def main(cls) -> None:
+        """Entry point of the ``automcp`` command: run ``./main.py`` with the given arguments, or offer ``init``."""
+        script = Path.cwd() / APP_FILE
+        if sys.argv[1:2] == ["init"] or not script.exists():
+            cls(script).build()()
+            return
 
-def main() -> None:
-    """Entry point of the ``automcp`` command: run ``./main.py`` with the given arguments, or offer ``init``."""
-    script = Path.cwd() / APP_FILE
-    if sys.argv[1:2] == ["init"] or not script.exists():
-        ProjectCommandLine(script).build()()
-        return
-
-    sys.argv = [str(script), *sys.argv[1:]]
-    sys.path.insert(0, str(script.parent))
-    runpy.run_path(str(script), run_name="__main__")
+        sys.argv = [str(script), *sys.argv[1:]]
+        sys.path.insert(0, str(script.parent))
+        runpy.run_path(str(script), run_name="__main__")
