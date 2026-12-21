@@ -82,17 +82,19 @@ Every command has `--help`.
 {"tools": {"getPetById": {"description": "Fetch one pet by id.", "parameters": {"petId": "Numeric pet id", "body.name": "Nested fields use dots"}}}}
 ```
 
-Generate the file with an LLM (any provider supported by LangChain). Set `descriptions` and `enrich_model` in `main.py`:
+Generate the file with an LLM (any provider supported by LangChain). Set `descriptions` and `llm` in `main.py`:
 
 ```python
+from auto_mcp import AutoMCP, LLMService
+
 AutoMCP(is_server=False, openapi_file="petstore.json", base_url="https://petstore3.swagger.io/api/v3",
-        descriptions="overrides.json", enrich_model="google_genai:gemini-3.5-flash-lite")
+        descriptions="overrides.json", llm=LLMService("google_genai:gemini-3.5-flash-lite"))
 ```
 
 then, from the folder of `main.py`:
 
 ```bash
-pip install langchain-google-genai      # the package of your provider
+pip install "auto-mcp[llm]" langchain-google-genai      # LLM support and the package of your provider
 export GOOGLE_API_KEY=...
 automcp llm-context run
 ```
@@ -129,7 +131,8 @@ python tests/agent_simulation.py
 - `auto_mcp/protocol/` — MCP over JSON-RPC: steps, registry, errors, per-server context
 - `auto_mcp/transport/` — stdio and Streamable HTTP (sessions, SSE)
 - `auto_mcp/openapi/` — spec loader, tools, argument validation, API client
-- `auto_mcp/descriptions/` — description overrides and their LLM generation (`enrich/`)
+- `auto_mcp/llm/` — `LLMService`: the chat model shared by every LLM feature
+- `auto_mcp/descriptions/` — description overrides and their LLM generation (`enrich/`: `EnrichService` and the agent)
 
 ## Roadmap
 
