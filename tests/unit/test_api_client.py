@@ -81,3 +81,17 @@ async def test_path_values_are_percent_encoded(mock_api: list[httpx.Request]) ->
 
     request = mock_api[0]
     assert request.url.raw_path == b"/pets/..%2Fuser%2Flogout%3Fx%3D1"
+
+
+async def test_calls_in_one_event_loop_share_one_http_client(mock_api: list[httpx.Request]) -> None:
+    """Connections are reused within a loop; ``aclose`` drops the client so the next call opens a new one."""
+    client = make_client()
+    tool = make_tool({"petId": "path"})
+
+    await client.call(tool, {"petId": 1})
+    first = client._client
+    await client.call(tool, {"petId": 2})
+
+    assert client._client is first
+    await client.aclose()
+    assert client._client is None

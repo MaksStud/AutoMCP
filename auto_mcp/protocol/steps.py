@@ -3,7 +3,7 @@ from typing import Any
 
 import httpx
 
-from auto_mcp.constants import VERSION
+from auto_mcp.constants import API_REQUEST_FAILED, INVALID_ARGUMENTS, UNKNOWN_TOOL, VERSION
 from auto_mcp.protocol.step import Lifecycle
 from auto_mcp.openapi.tools import Tool
 
@@ -11,9 +11,16 @@ logger = logging.getLogger("auto_mcp")
 
 
 class Initialize(Lifecycle):
+    """``initialize``: agree on the protocol version and announce the server and its capabilities."""
+
     method = "initialize"
 
     async def build_result(self) -> dict[str, Any]:
+        """
+        Answer the client's ``initialize``.
+
+        :returns: The protocol version the client asked for, the ``tools`` capability and the server name and version.
+        """
         return {
             "protocolVersion": self.params["protocolVersion"],
             "capabilities": {"tools": {}},
@@ -22,22 +29,38 @@ class Initialize(Lifecycle):
 
 
 class Ping(Lifecycle):
+    """``ping``: tell the client the server is alive."""
+
     method = "ping"
 
     async def build_result(self) -> dict[str, Any]:
+        """
+        Answer a ``ping``.
+
+        :returns: An empty result, as MCP requires.
+        """
         return {}
 
 
 class ToolsList(Lifecycle):
+    """``tools/list``: show the client every tool."""
+
     method = "tools/list"
 
     async def build_result(self) -> dict[str, Any]:
+        """
+        List the tools.
+
+        :returns: ``tools`` with the name, description and input schema of each tool.
+        """
         tools = self.context.tools.list_tools()
 
         return {"tools": [tool.model_dump(by_alias=True) for tool in tools]}
 
 
 class ToolsCall(Lifecycle):
+    """``tools/call``: run one tool against the API."""
+
     method = "tools/call"
 
     async def build_result(self) -> dict[str, Any]:
@@ -70,7 +93,7 @@ class ToolsCall(Lifecycle):
         """
         logger.warning("Unknown tool: %s", name)
 
-        return self._text_result(f"Unknown tool: {name}", is_error=True)
+        return self._text_result(UNKNOWN_TOOL.format(name=name), is_error=True)
 
     def _invalid_arguments(self, name: str, problems: list[str]) -> dict[str, Any]:
         """
@@ -83,7 +106,7 @@ class ToolsCall(Lifecycle):
         logger.warning("Invalid arguments for %s: %s", name, problems)
         details = "\n".join(problems)
 
-        return self._text_result(f"Invalid arguments:\n{details}", is_error=True)
+        return self._text_result(f"{INVALID_ARGUMENTS}\n{details}", is_error=True)
 
     async def _call_api(self, tool: Tool, arguments: dict[str, Any]) -> dict[str, Any]:
         """
@@ -98,7 +121,7 @@ class ToolsCall(Lifecycle):
             response = await self.context.api_client.call(tool, arguments)
         except httpx.HTTPError as error:
             logger.error("Tool %s failed: %r", tool.name, error)
-            return self._text_result(f"API request failed: {error!r}", is_error=True)
+            return self._text_result(f"{API_REQUEST_FAILED} {error!r}", is_error=True)
 
         logger.info("Tool %s returned HTTP %s", tool.name, response.status_code)
 

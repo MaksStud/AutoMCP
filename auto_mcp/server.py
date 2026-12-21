@@ -8,26 +8,35 @@ from typing import Any
 import typer
 import uvicorn
 
-from auto_mcp.cli.app import build_app
-from auto_mcp.constants import DEFAULT_BASE_URL, DEFAULT_ENRICH_MODEL, DEFAULT_HOST, DEFAULT_PORT, SERVER_NAME
-from auto_mcp.descriptions.enrich.agent import Enricher
-from auto_mcp.descriptions.enrich.models import make_model
-from auto_mcp.descriptions.enrich.runner import run_enrich
-from auto_mcp.descriptions.overrides import OverridesError, apply_overrides, load_overrides
+from auto_mcp.cli.app import ServerCommandLine
+from auto_mcp.cli.server_interface import Server
+from auto_mcp.constants import (
+    DEFAULT_BASE_URL,
+    DEFAULT_HOST,
+    DEFAULT_LLM_MODEL,
+    DEFAULT_PORT,
+    DESCRIPTIONS_FILE_MISSING,
+    PARSE_ERROR,
+    PARSE_ERROR_MESSAGE,
+    SERVER_NAME,
+)
+from auto_mcp.descriptions.enrich.service import EnrichService
+from auto_mcp.descriptions.overrides import DescriptionOverrides, OverridesError
+from auto_mcp.llm.service import LLMService
 from auto_mcp.openapi.api_client import ApiClient
 from auto_mcp.openapi.loader import OpenAPILoader
 from auto_mcp.openapi.tools import Tool, ToolRegistry
 from auto_mcp.protocol.context import ServerContext
-from auto_mcp.protocol.errors import PARSE_ERROR, build_error
+from auto_mcp.protocol.errors import JsonRpcError
 from auto_mcp.protocol.registry import Registry
 from auto_mcp.protocol.steps import STEPS
-from auto_mcp.transport.stdio import serve_stdio
+from auto_mcp.transport.stdio import StdioTransport
 from auto_mcp.transport.streamable_http import StreamableHttp
 
 logger = logging.getLogger("auto_mcp")
 
 
-class AutoMCP:
+class AutoMCP(Server):
     """MCP server that exposes every operation of an OpenAPI file as a tool."""
 
     def __init__(
@@ -41,7 +50,7 @@ class AutoMCP:
         allow_remote_refs: bool = False,
         name: str = SERVER_NAME,
         descriptions: str | None = None,
-        enrich_model: str = DEFAULT_ENRICH_MODEL,
+        llm: LLMService | None = None,
     ) -> None:
         """
         :param is_server: ``True`` to serve over HTTP, ``False`` to talk over stdin/stdout.
@@ -53,7 +62,7 @@ class AutoMCP:
         :param allow_remote_refs: Whether ``$ref`` in the OpenAPI file may be fetched over HTTP(S).
         :param name: Server name reported to the client in ``initialize``.
         :param descriptions: Path to the file with improved tool descriptions: applied on start, written by ``enrich``.
-        :param enrich_model: LangChain model (``provider:model``) used by the ``enrich`` command.
+        :param llm: The chat model of the LLM features; ``None`` for ``DEFAULT_LLM_MODEL``.
         """
         self.name = name
         self._is_server = is_server
@@ -62,8 +71,9 @@ class AutoMCP:
         self._port = port
         self._allow_remote_refs = allow_remote_refs
         self._descriptions = Path(descriptions) if descriptions is not None else None
-        self._enrich_model = enrich_model
+        self._llm = llm if llm is not None else LLMService(DEFAULT_LLM_MODEL)
         self._registry = Registry(STEPS)
+        self._overrides = DescriptionOverrides()
         api_client = ApiClient()
         api_client.base_url = base_url
         api_client.headers = headers if headers is not None else {}
@@ -82,7 +92,7 @@ class AutoMCP:
 
         :returns: The Typer application bound to this server.
         """
-        return build_app(self)
+        return ServerCommandLine(self).build()
 
     def serve(self, is_server: bool | None = None, host: str | None = None, port: int | None = None) -> None:
         """
@@ -126,9 +136,21 @@ class AutoMCP:
         """
         self._load_tools()
         request = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}}
-        response = asyncio.run(self._process(json.dumps(request)))
+        response = asyncio.run(self._process_once(json.dumps(request)))
 
         return response["result"]
+
+    async def _process_once(self, raw_message: str) -> dict[str, Any] | None:
+        """
+        Handle one message of a one-shot command and close the API client afterwards.
+
+        :param raw_message: The message text.
+        :returns: The response, or ``None`` for a notification.
+        """
+        try:
+            return await self._process(raw_message)
+        finally:
+            await self._context.api_client.aclose()
 
     def check(self) -> list[str]:
         """
@@ -145,33 +167,34 @@ class AutoMCP:
             return []
 
         try:
-            overrides = load_overrides(self._descriptions)
+            overrides = self._overrides.load(self._descriptions)
         except OverridesError as error:
             return [str(error)]
 
-        return apply_overrides(self._context.tools, overrides)
+        return self._overrides.apply(self._context.tools, overrides)
 
-    def enrich(self, model: str | None, max_calls: int, allow_methods: set[str], skip_tools: set[str], refresh: bool) -> None:
+    def enrich(
+        self, model: str | None, max_calls: int, allow_methods: set[str], skip_tools: set[str], refresh: bool, samples: Path | None
+    ) -> None:
         """
         Let an LLM write better descriptions for the tools into the ``descriptions`` file.
 
-        :param model: LangChain model as ``provider:model``; ``None`` for the one given to ``AutoMCP``.
+        :param model: LangChain model as ``provider:model``; ``None`` for the ``llm`` given to ``AutoMCP``.
         :param max_calls: API calls the model may make per tool.
         :param allow_methods: Lower-case methods, besides ``get``, whose tools the model may call.
         :param skip_tools: Names of tools the model must not call.
         :param refresh: Regenerate every tool and discard what the file already has.
+        :param samples: JSON file with argument sets to try per tool; ``None`` for none.
         """
         if self._descriptions is None:
-            sys.exit("Pass descriptions=\"overrides.json\" to AutoMCP to choose the file that enrich writes.")
+            sys.exit(DESCRIPTIONS_FILE_MISSING)
 
         OpenAPILoader(self._context.tools, self._allow_remote_refs).load(self._openapi_file)
         tools = self._context.tools.list_tools()
-        unknown = skip_tools - {tool.name for tool in tools}
-        if unknown:
-            sys.exit(f"No such tool for --skip-tool: {', '.join(sorted(unknown))}")
 
-        enricher = Enricher(make_model(model or self._enrich_model), self._context.api_client, max_calls)
-        asyncio.run(run_enrich(tools, enricher, self._descriptions, allow_methods, skip_tools, refresh))
+        llm = LLMService(model) if model else self._llm
+        enrich_service = EnrichService(llm, self._context.api_client, samples)
+        enrich_service.run(tools, self._descriptions, max_calls, allow_methods, skip_tools, refresh)
 
     def _load_tools(self) -> None:
         """Register the tools from the OpenAPI file and apply the description overrides, if any."""
@@ -182,7 +205,8 @@ class AutoMCP:
             logger.warning("%s does not exist yet: run `automcp llm-context run` to generate it", self._descriptions)
             return
 
-        apply_overrides(self._context.tools, load_overrides(self._descriptions))
+        overrides = self._overrides.load(self._descriptions)
+        self._overrides.apply(self._context.tools, overrides)
 
     async def _process(self, raw_message: str) -> dict[str, Any] | None:
         """
@@ -194,7 +218,7 @@ class AutoMCP:
         try:
             request = json.loads(raw_message)
         except json.JSONDecodeError:
-            return build_error(None, PARSE_ERROR, "Parse error")
+            return JsonRpcError(PARSE_ERROR, PARSE_ERROR_MESSAGE).response(None)
         if "id" not in request:
             return None
 
@@ -203,9 +227,10 @@ class AutoMCP:
     def _run_stdio(self) -> None:
         """Serve over stdin/stdout until stdin closes."""
         logger.info("MCP server started over stdio")
-        asyncio.run(serve_stdio(self._process))
+        asyncio.run(StdioTransport(self._process).serve())
 
     def _run_http(self) -> None:
+        """Serve over Streamable HTTP until the process stops."""
         logger.info("MCP server started on http://%s:%s", self._host, self._port)
         app = StreamableHttp(self._process).app
         uvicorn.run(app, host=self._host, port=self._port, log_level="warning")
