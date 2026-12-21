@@ -16,6 +16,8 @@ from auto_mcp.constants import (
     DEFAULT_LLM_MODEL,
     DEFAULT_PORT,
     DESCRIPTIONS_FILE_MISSING,
+    PARSE_ERROR,
+    PARSE_ERROR_MESSAGE,
     SERVER_NAME,
 )
 from auto_mcp.descriptions.enrich.service import EnrichService
@@ -25,7 +27,7 @@ from auto_mcp.openapi.api_client import ApiClient
 from auto_mcp.openapi.loader import OpenAPILoader
 from auto_mcp.openapi.tools import Tool, ToolRegistry
 from auto_mcp.protocol.context import ServerContext
-from auto_mcp.protocol.errors import PARSE_ERROR, build_error
+from auto_mcp.protocol.errors import build_error
 from auto_mcp.protocol.registry import Registry
 from auto_mcp.protocol.steps import STEPS
 from auto_mcp.transport.stdio import serve_stdio
@@ -214,7 +216,7 @@ class AutoMCP(Server):
         try:
             request = json.loads(raw_message)
         except json.JSONDecodeError:
-            return build_error(None, PARSE_ERROR, "Parse error")
+            return build_error(None, PARSE_ERROR, PARSE_ERROR_MESSAGE)
         if "id" not in request:
             return None
 

@@ -1,6 +1,14 @@
 SERVER_NAME: str = "auto_mcp"
 VERSION: str = "0.1.0"
 
+# Standard JSON-RPC 2.0 error codes.
+PARSE_ERROR: int = -32700
+INVALID_REQUEST: int = -32600
+METHOD_NOT_FOUND: int = -32601
+PARSE_ERROR_MESSAGE: str = "Parse error"
+METHOD_NOT_FOUND_MESSAGE: str = "Method not found: {method}"
+SSE_NOT_ACCEPTED_MESSAGE: str = "Accept must include {sse_type}"
+
 DEFAULT_BASE_URL: str = "http://localhost:8000"
 DEFAULT_HOST: str = "127.0.0.1"
 DEFAULT_PORT: int = 8080
@@ -8,6 +16,7 @@ DEFAULT_PORT: int = 8080
 REMOTE_REF_TIMEOUT: float = 10.0
 
 SESSION_HEADER: str = "Mcp-Session-Id"
+SSE_TYPE: str = "text/event-stream"
 SESSION_EVENT_LIMIT: int = 100
 SSE_KEEPALIVE_SECONDS: float = 15.0
 

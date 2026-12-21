@@ -8,12 +8,11 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 
-from auto_mcp.constants import SESSION_HEADER
-from auto_mcp.protocol.errors import INVALID_REQUEST, build_error
+from auto_mcp.constants import INVALID_REQUEST, SESSION_HEADER, SSE_NOT_ACCEPTED_MESSAGE, SSE_TYPE
+from auto_mcp.protocol.errors import build_error
 from auto_mcp.transport.sessions import Session, format_event
 
 Process = Callable[[str], Awaitable[dict[str, Any] | None]]
-SSE_TYPE = "text/event-stream"
 
 
 class StreamableHttp:
@@ -154,7 +153,7 @@ class StreamableHttp:
         :returns: The streaming response, or ``406`` if the client does not accept SSE.
         """
         if SSE_TYPE not in request.headers.get("accept", ""):
-            return JSONResponse(build_error(None, INVALID_REQUEST, f"Accept must include {SSE_TYPE}"), status_code=406)
+            return JSONResponse(build_error(None, INVALID_REQUEST, SSE_NOT_ACCEPTED_MESSAGE.format(sse_type=SSE_TYPE)), status_code=406)
 
         events = session.stream(request.headers.get("last-event-id"))
 
