@@ -18,7 +18,6 @@ MULTIPART_CONTENT_TYPE: str = "multipart/form-data"
 BODY_CONTENT_TYPES: tuple[str, ...] = (JSON_CONTENT_TYPE, FORM_CONTENT_TYPE, MULTIPART_CONTENT_TYPE)
 
 DEFAULT_LLM_MODEL: str = "google_genai:gemini-3.5-flash-lite"
-LLM_EXTRA_MISSING: str = 'LLM features need: pip install "auto-mcp[llm]"'
 DEFAULT_MAX_CALLS: int = 3
 MAX_RESPONSE_CHARS: int = 2000
 # Schema keys that hold a value valid for a parameter, in order of preference.

@@ -94,7 +94,7 @@ AutoMCP(is_server=False, openapi_file="petstore.json", base_url="https://petstor
 then, from the folder of `main.py`:
 
 ```bash
-pip install "auto-mcp[llm]" langchain-google-genai      # LLM support and the package of your provider
+pip install langchain-google-genai      # the package of your provider
 export GOOGLE_API_KEY=...
 automcp llm-context run
 ```

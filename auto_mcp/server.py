@@ -3,7 +3,7 @@ import json
 import logging
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import typer
 import uvicorn
@@ -16,9 +16,9 @@ from auto_mcp.constants import (
     DEFAULT_LLM_MODEL,
     DEFAULT_PORT,
     DESCRIPTIONS_FILE_MISSING,
-    LLM_EXTRA_MISSING,
     SERVER_NAME,
 )
+from auto_mcp.descriptions.enrich.service import EnrichService
 from auto_mcp.descriptions.overrides import OverridesError, apply_overrides, load_overrides
 from auto_mcp.llm.service import LLMService
 from auto_mcp.openapi.api_client import ApiClient
@@ -30,9 +30,6 @@ from auto_mcp.protocol.registry import Registry
 from auto_mcp.protocol.steps import STEPS
 from auto_mcp.transport.stdio import serve_stdio
 from auto_mcp.transport.streamable_http import StreamableHttp
-
-if TYPE_CHECKING:
-    from auto_mcp.descriptions.enrich.service import EnrichService
 
 logger = logging.getLogger("auto_mcp")
 
@@ -181,25 +178,8 @@ class AutoMCP(Server):
         tools = self._context.tools.list_tools()
 
         llm = LLMService(model) if model else self._llm
-        enrich_service = self._enrich_service(llm, samples)
+        enrich_service = EnrichService(llm, self._context.api_client, samples)
         enrich_service.run(tools, self._descriptions, max_calls, allow_methods, skip_tools, refresh)
-
-    def _enrich_service(self, llm: LLMService, samples: Path | None) -> "EnrichService":
-        """
-        Create the service that writes the descriptions.
-
-        :param llm: The chat model to write them with.
-        :param samples: JSON file with argument sets to try per tool; ``None`` for none.
-        :returns: The service.
-        :raises SystemExit: if LangChain is not installed.
-        """
-        # Imported here: LangChain is the optional "llm" extra, and serving must work without it.
-        try:
-            from auto_mcp.descriptions.enrich.service import EnrichService
-        except ImportError as error:
-            sys.exit(f"{error}. {LLM_EXTRA_MISSING}")
-
-        return EnrichService(llm, self._context.api_client, samples)
 
     def _load_tools(self) -> None:
         """Register the tools from the OpenAPI file and apply the description overrides, if any."""
