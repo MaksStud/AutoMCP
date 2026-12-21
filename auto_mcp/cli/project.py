@@ -21,6 +21,12 @@ from auto_mcp.constants import (
 class ProjectCommandLine:
     """The command line used outside a server folder: only ``init``."""
 
+    def __init__(self, script: Path) -> None:
+        """
+        :param script: The ``main.py`` that ``init`` creates.
+        """
+        self._script = script
+
     def build(self) -> typer.Typer:
         """
         Build the command line.
@@ -39,13 +45,12 @@ class ProjectCommandLine:
         base_url: Annotated[str, typer.Option(help=BASE_URL_OPTION_HELP)] = DEFAULT_BASE_URL,
     ) -> None:
         """Create a main.py for a new MCP server."""
-        script = Path.cwd() / APP_FILE
-        if script.exists():
+        if self._script.exists():
             typer.echo(APP_FILE_EXISTS, err=True)
             raise typer.Exit(1)
 
-        script.write_text(MAIN_TEMPLATE.format(openapi_file=openapi_file, base_url=base_url), encoding="utf-8")
-        typer.echo(APP_FILE_CREATED.format(path=script))
+        self._script.write_text(MAIN_TEMPLATE.format(openapi_file=openapi_file, base_url=base_url), encoding="utf-8")
+        typer.echo(APP_FILE_CREATED.format(path=self._script))
 
     def _default(self) -> None:
         """Keep ``init`` a named command."""
@@ -55,7 +60,7 @@ def main() -> None:
     """Entry point of the ``automcp`` command: run ``./main.py`` with the given arguments, or offer ``init``."""
     script = Path.cwd() / APP_FILE
     if sys.argv[1:2] == ["init"] or not script.exists():
-        ProjectCommandLine().build()()
+        ProjectCommandLine(script).build()()
         return
 
     sys.argv = [str(script), *sys.argv[1:]]

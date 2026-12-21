@@ -8,6 +8,7 @@ from typer.testing import CliRunner, Result
 
 from auto_mcp import AutoMCP
 from auto_mcp.cli.project import ProjectCommandLine
+from auto_mcp.constants import APP_FILE
 from auto_mcp.descriptions.overrides import apply_overrides
 
 WriteJson = Callable[[str, dict[str, Any]], Path]
@@ -124,7 +125,7 @@ def test_init_creates_main_py(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     """``automcp init`` writes a runnable ``main.py`` with the given spec and API."""
     monkeypatch.chdir(tmp_path)
 
-    result = CliRunner().invoke(ProjectCommandLine().build(), ["init", "--openapi-file", "api.json", "--base-url", "https://api.example.com"])
+    result = CliRunner().invoke(ProjectCommandLine(tmp_path / APP_FILE).build(), ["init", "--openapi-file", "api.json", "--base-url", "https://api.example.com"])
 
     assert result.exit_code == 0, result.output
     text = (tmp_path / "main.py").read_text(encoding="utf-8")
@@ -137,7 +138,7 @@ def test_init_does_not_overwrite_main_py(tmp_path: Path, monkeypatch: pytest.Mon
     monkeypatch.chdir(tmp_path)
     (tmp_path / "main.py").write_text("mine", encoding="utf-8")
 
-    result = CliRunner().invoke(ProjectCommandLine().build(), ["init"])
+    result = CliRunner().invoke(ProjectCommandLine(tmp_path / APP_FILE).build(), ["init"])
 
     assert result.exit_code != 0
     assert (tmp_path / "main.py").read_text(encoding="utf-8") == "mine"
@@ -147,7 +148,7 @@ def test_commands_without_main_py_point_to_init(tmp_path: Path, monkeypatch: pyt
     """Outside a server folder the help says to run ``automcp init``."""
     monkeypatch.chdir(tmp_path)
 
-    result = CliRunner().invoke(ProjectCommandLine().build(), ["--help"])
+    result = CliRunner().invoke(ProjectCommandLine(tmp_path / APP_FILE).build(), ["--help"])
 
     assert "init" in result.output
 
