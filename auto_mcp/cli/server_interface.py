@@ -62,7 +62,7 @@ class Server(ABC):
     @abstractmethod
     def check(self) -> list[str]:
         """
-        Check that the spec loads and that the tools file is usable.
+        Check that the spec loads and that the tools file is usable and up to date with it.
 
         :returns: One message per problem; empty if everything is fine.
         """

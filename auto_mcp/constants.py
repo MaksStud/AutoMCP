@@ -110,6 +110,9 @@ TOOLS_FILE_UNREADABLE: str = "Cannot read tools file {path}: {error}"
 TOOLS_FILE_WRONG_SHAPE: str = 'Tools file {path} must look like {{"tools": [...], "multi_step_tools": [...]}}'
 TOOLS_FILE_BAD_TOOL: str = "Tools file {path} has an unusable tool: {error}"
 TOOLS_FILE_DUPLICATE: str = "Tools file {path} has tools with the same name more than once: {names}"
+TOOL_NOT_IN_FILE: str = "Tool {name} is in the spec but not in the tools file"
+TOOL_NOT_IN_SPEC: str = "Tool {name} is in the tools file but not in the spec"
+TOOL_DIFFERS: str = "Tool {name} differs from the spec: {fields}"
 TOOLS_GENERATED: str = "Generated {count} tools."
 
 OVERRIDE_DESCRIPTION_NOT_TEXT: str = "Override for {name} description skipped: it must be a non-empty string"

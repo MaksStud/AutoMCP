@@ -30,6 +30,7 @@ from auto_mcp.protocol.context import ServerContext
 from auto_mcp.protocol.errors import JsonRpcError
 from auto_mcp.protocol.registry import Registry
 from auto_mcp.protocol.steps import STEPS
+from auto_mcp.tools_file.diff import ToolsDiff
 from auto_mcp.tools_file.file import ToolsFile, ToolsFileError
 from auto_mcp.transport.stdio import StdioTransport
 from auto_mcp.transport.streamable_http import StreamableHttp
@@ -155,12 +156,12 @@ class AutoMCP(Server):
 
     def check(self) -> list[str]:
         """
-        Check that the spec loads and that the tools file is usable.
+        Check that the spec loads and that the tools file is usable and up to date with it.
 
         :returns: One message per problem; empty if everything is fine.
         """
         try:
-            self._tools_of_spec()
+            current = self._tools_of_spec()
         except Exception as error:  # report any failure to load the spec instead of a traceback
             return [f"Cannot load {self._openapi_file}: {error}"]
 
@@ -168,11 +169,11 @@ class AutoMCP(Server):
             return []
 
         try:
-            self._tools_file.read_tools()
+            saved = self._tools_file.read_tools()
         except ToolsFileError as error:
             return [str(error)]
 
-        return []
+        return ToolsDiff().compare(saved, current)
 
     def generate_tools(self) -> int:
         """

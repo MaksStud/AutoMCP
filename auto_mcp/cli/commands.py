@@ -70,7 +70,7 @@ class ServerCommands:
             raise typer.Exit(1)
 
     def check(self) -> None:
-        """Check the spec and the descriptions file without starting the server."""
+        """Check the spec and the tools file without starting the server."""
         problems = self._server.check()
         for problem in problems:
             typer.echo(problem)

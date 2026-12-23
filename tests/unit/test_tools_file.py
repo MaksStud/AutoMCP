@@ -10,6 +10,7 @@ from typer.testing import CliRunner, Result
 from auto_mcp import AutoMCP, LLMService
 from auto_mcp.descriptions.enrich.submission import Submission
 from auto_mcp.openapi.tools import Tool
+from auto_mcp.tools_file.diff import ToolsDiff
 from auto_mcp.tools_file.file import ToolsFile, ToolsFileError
 from tests.unit.enrich_helpers import make_tool
 from tests.unit.fakes import FakeModel
@@ -215,3 +216,54 @@ def test_generate_descriptions_works_from_the_file(write_json: WriteJson, tmp_pa
 
     assert result.exit_code == 0, result.output
     assert "Better" in invoke(server, "tools").output
+
+
+def test_diff_names_new_gone_and_changed_tools() -> None:
+    """Each difference gives one line; equal tools give none."""
+    pet = make_tool("getPet")
+    moved = make_tool("getPet", path="/animals/{petId}")
+
+    assert ToolsDiff().compare([pet], [make_tool("getPet")]) == []
+    assert ToolsDiff().compare([pet, make_tool("getGone")], [moved, make_tool("getNew")]) == [
+        "Tool getNew is in the spec but not in the tools file",
+        "Tool getGone is in the tools file but not in the spec",
+        "Tool getPet differs from the spec: path",
+    ]
+
+
+def test_diff_ignores_texts_of_described_tools_only() -> None:
+    """Improved descriptions are expected to differ; for other tools a changed text is reported."""
+    saved = make_tool(schema={"type": "object", "properties": {"petId": {"type": "integer", "description": "Pet id"}}})
+    current = make_tool(schema={"type": "object", "properties": {"petId": {"type": "integer"}}})
+    saved.description = "By hand"
+
+    undescribed = ToolsDiff().compare([saved], [current])
+    saved.described = True
+
+    assert undescribed == ["Tool getPet differs from the spec: description, inputSchema"]
+    assert ToolsDiff().compare([saved], [current]) == []
+    assert current.description == "old"
+
+
+def test_diff_sees_a_schema_change_of_a_described_tool() -> None:
+    """A described tool whose parameter type changed is still reported."""
+    saved = make_tool(schema={"type": "object", "properties": {"petId": {"type": "integer", "description": "Pet id"}}})
+    current = make_tool(schema={"type": "object", "properties": {"petId": {"type": "string"}}})
+    saved.described = True
+
+    assert ToolsDiff().compare([saved], [current]) == ["Tool getPet differs from the spec: inputSchema"]
+
+
+def test_check_reports_a_stale_or_missing_file(write_json: WriteJson, tmp_path: Path) -> None:
+    """``check`` fails until the tools are generated, and again once the spec moves on."""
+    server = make_server(write_json, tmp_path)
+
+    missing = invoke(server, "check")
+    invoke(server, "generate", "tools")
+    fresh = invoke(server, "check")
+    write_json("openapi.json", make_spec("Replaced"))
+    stale = invoke(server, "check")
+
+    assert missing.exit_code == 1 and "automcp generate tools" in missing.output
+    assert fresh.exit_code == 0, fresh.output
+    assert stale.exit_code == 1 and "getPet differs from the spec: description" in stale.output
