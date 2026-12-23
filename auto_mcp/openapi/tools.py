@@ -1,8 +1,9 @@
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, computed_field
 
 from auto_mcp.constants import JSON_CONTENT_TYPE
+from auto_mcp.openapi.access import Access
 from auto_mcp.openapi.validation import ArgumentsValidator
 
 
@@ -14,6 +15,7 @@ class BaseTool(BaseModel):
     name: str
     description: str = ""
     input_schema: dict[str, Any] = Field(alias="inputSchema")
+    access: Access | None = Field(default=None, exclude=True)
     _validator: ArgumentsValidator = PrivateAttr()
 
     def model_post_init(self, __context: Any) -> None:
@@ -23,6 +25,25 @@ class BaseTool(BaseModel):
         :param __context: Pydantic's validation context; not used.
         """
         self._validator = ArgumentsValidator(self.input_schema)
+
+    @property
+    def level(self) -> Access:
+        """
+        How dangerous the tool is.
+
+        :returns: The level that was set, or the most dangerous one if nothing is known.
+        """
+        return self.access or Access.DESTRUCTIVE
+
+    @computed_field
+    @property
+    def annotations(self) -> dict[str, bool]:
+        """
+        Tell the client whether to ask the person before a call.
+
+        :returns: The MCP hints for the level of the tool.
+        """
+        return {"readOnlyHint": self.level is Access.READ, "destructiveHint": self.level is Access.DESTRUCTIVE}
 
     def validate_arguments(self, arguments: Any) -> list[str]:
         """
@@ -44,6 +65,15 @@ class Tool(BaseTool):
     response_schema: dict[str, Any] | None = Field(default=None, alias="responseSchema", exclude=True)
     # Set once an LLM or a person wrote the descriptions, so that regenerating the tools keeps them.
     described: bool = Field(default=False, exclude=True)
+
+    @property
+    def level(self) -> Access:
+        """
+        How dangerous the tool is.
+
+        :returns: The level saved in the tools file, or the one its HTTP method implies.
+        """
+        return self.access or Access.of_method(self.method)
 
 
 class ToolRegistry:

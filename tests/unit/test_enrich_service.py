@@ -6,6 +6,7 @@ import pytest
 
 from auto_mcp.descriptions.enrich.arguments import ArgumentSets
 from auto_mcp.descriptions.enrich.service import EnrichService
+from auto_mcp.openapi.access import Access
 from auto_mcp.openapi.tools import Tool
 from auto_mcp.tools_file.file import ToolsFile
 from tests.unit.enrich_helpers import NO_PARAMETERS, make_api_client, make_llm, make_tool, submission
@@ -59,6 +60,7 @@ def by_hand(name: str) -> Tool:
     tool = make_tool(name, "post", schema=NO_PARAMETERS)
     tool.description = "by hand"
     tool.described = True
+    tool.access = Access.WRITE
 
     return tool
 
@@ -162,3 +164,38 @@ async def test_tool_without_descriptions_is_skipped_and_run_continues(tmp_path: 
     await enrich(FakeModel([None, submission()]), tools, out)
 
     assert list(written(out)) == ["b"]
+
+
+@pytest.mark.parametrize(
+    ("method", "answer", "expected"),
+    [
+        ("get", Access.READ, Access.READ),
+        ("get", Access.DESTRUCTIVE, Access.DESTRUCTIVE),
+        ("post", Access.DESTRUCTIVE, Access.DESTRUCTIVE),
+        ("post", Access.READ, Access.WRITE),
+        ("delete", Access.READ, Access.DESTRUCTIVE),
+    ],
+)
+async def test_model_may_raise_the_access_level_but_not_lower_it(
+    tmp_path: Path, mock_api: list[httpx.Request], method: str, answer: Access, expected: Access
+) -> None:
+    """The level is saved together with the description; the method is the least it can be."""
+    file = ToolsFile(tmp_path / "o.json")
+
+    await enrich(FakeModel([submission(access=answer)]), [make_tool("a", method, schema=NO_PARAMETERS)], tmp_path / "o.json")
+
+    assert file.read_tools()[0].access is expected
+
+
+async def test_described_tool_without_a_level_gets_only_the_level(tmp_path: Path, mock_api: list[httpx.Request]) -> None:
+    """Tools described earlier are marked without ``--refresh``: one request, no API calls, texts untouched."""
+    tool = make_tool()
+    tool.description, tool.described = "by hand", True
+    model = FakeModel([submission("new", Access.WRITE)])
+
+    await enrich(model, [tool], tmp_path / "o.json")
+
+    saved = ToolsFile(tmp_path / "o.json").read_tools()[0]
+    assert (saved.description, saved.access) == ("by hand", Access.WRITE)
+    assert "description" not in saved.input_schema["properties"]["petId"]
+    assert mock_api == [] and len(model.calls) == 1

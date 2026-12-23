@@ -21,6 +21,7 @@ from auto_mcp.constants import (
 )
 from auto_mcp.multi_step.references import INPUT, Reference, References
 from auto_mcp.multi_step.tool import MultiStepTool, Step
+from auto_mcp.openapi.access import Access
 from auto_mcp.openapi.tools import Tool
 
 
@@ -75,7 +76,11 @@ class RecipeValidator:
 
         problems = [RECIPE_PROBLEM.format(name=name, problem=problem) for problem in self._problems(tool, taken)]
 
-        return (None, problems) if problems else (tool, [])
+        if problems:
+            return None, problems
+        tool.access = Access.strictest([self._tools[step.tool].level for step in tool.steps])
+
+        return tool, []
 
     def _problems(self, tool: MultiStepTool, taken: set[str]) -> list[str]:
         """

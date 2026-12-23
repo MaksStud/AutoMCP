@@ -1,7 +1,9 @@
+import copy
 from typing import Any
 
 from auto_mcp.descriptions.enrich.submission import Submission
 from auto_mcp.llm.service import LLMService
+from auto_mcp.openapi.access import Access
 from auto_mcp.openapi.api_client import ApiClient
 from auto_mcp.openapi.tools import Tool
 from tests.unit.fakes import FakeModel
@@ -20,7 +22,7 @@ def make_tool(name: str = "getPet", method: str = "get", schema: dict[str, Any] 
     :param path: The URL path; ``None`` for ``/pets/{petId}`` with a ``petId``, else ``/<name>``.
     :returns: The tool.
     """
-    input_schema = schema if schema is not None else PET_ID_SCHEMA
+    input_schema = copy.deepcopy(schema if schema is not None else PET_ID_SCHEMA)
     has_pet_id = "petId" in input_schema["properties"]
     url = path or ("/pets/{petId}" if has_pet_id else f"/{name}")
     locations = {"petId": "path"} if has_pet_id else {}
@@ -50,11 +52,12 @@ def make_llm(model: FakeModel) -> LLMService:
     return LLMService("fake:model", model=model)
 
 
-def submission(text: str = "Better") -> Submission:
+def submission(text: str = "Better", access: Access = Access.READ) -> Submission:
     """
     Build the descriptions a model might write.
 
     :param text: The tool description.
+    :param access: The access level.
     :returns: The descriptions.
     """
-    return Submission(description=text, parameters={"petId": "Pet id"})
+    return Submission(description=text, parameters={"petId": "Pet id"}, access=access)

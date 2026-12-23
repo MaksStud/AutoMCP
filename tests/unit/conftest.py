@@ -65,3 +65,10 @@ def make_server(write_json: Callable[[str, dict[str, Any]], Path]) -> Callable[.
         return server
 
     return build
+
+
+@pytest.fixture(autouse=True)
+def llm_variables(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Give every test the same ``LLM_*`` variables, whatever the developer's shell has."""
+    monkeypatch.setenv("LLM_MODEL", "fake:model")
+    monkeypatch.setenv("LLM_API_KEY", "")

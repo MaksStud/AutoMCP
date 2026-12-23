@@ -45,7 +45,6 @@ mcp.run()
 | `host`, `port` | HTTP server address |
 | `headers` | Headers sent with every API request |
 | `tools_file` | File with the generated tools; see [Tools file](#tools-file) |
-| `llm` | Chat model of the `generate` commands |
 
 Run the example: `python main.py`.
 
@@ -84,16 +83,14 @@ With `tools_file` the server takes its tools only from that file, so a changed s
 change what the agent sees. Three commands write it; keep it in git to review the changes.
 
 ```python
-from auto_mcp import AutoMCP, LLMService
+from auto_mcp import AutoMCP
 
 AutoMCP(is_server=False, openapi_file="petstore.json", base_url="https://petstore3.swagger.io/api/v3",
-        tools_file="tools.json", llm=LLMService("google_genai:gemini-3.5-flash-lite")).run()
+        tools_file="tools.json").run()
 ```
 
 ```bash
 automcp generate tools                  # from the OpenAPI file, no LLM
-pip install langchain-google-genai      # the package of your provider
-export GOOGLE_API_KEY=...
 automcp generate descriptions           # better descriptions, written into the tools
 automcp generate multi-step-tools       # tools that combine several API calls
 ```
@@ -104,6 +101,20 @@ automcp generate multi-step-tools       # tools that combine several API calls
 
 The server does not start until `tools` is generated. `automcp check` shows how the file differs from the spec. Without
 `tools_file` the tools are built from the spec on every start, without improved descriptions and multi-step tools.
+
+### LLM provider
+
+Any provider supported by LangChain works. Install its package (`langchain-google-genai`, `langchain-openai`, ...), copy
+`.env.example` to `.env` and fill it in; `automcp` reads `.env` of the current folder:
+
+```bash
+LLM_MODEL=google_genai:gemini-3.5-flash-lite
+LLM_API_KEY=...
+```
+
+`--model provider:model` overrides `LLM_MODEL`; without either the command stops with an error. Without `LLM_API_KEY`
+the provider's own variable is used, such as `GOOGLE_API_KEY` or `OPENAI_API_KEY`. `LLM_API_KEY` goes only to the provider
+named in `LLM_MODEL`.
 
 ### Descriptions
 
@@ -117,6 +128,20 @@ model, which sees the responses of the tools called before. Then the model write
 That is one or two model requests per tool, no agent loop; see [docs/enrich.md](docs/enrich.md). Tools of other methods
 are only described from the spec, unless you allow them with `--allow-method`. Use `--skip-tool` for `get` endpoints that
 change data or cost money. Described tools are skipped (your hand edits survive); `--refresh` describes all again.
+
+### Dangerous tools
+
+Every tool tells the client what it does to the data, so that the client can ask you before a call:
+
+| `access` | Default for | MCP hints |
+|---|---|---|
+| `read` | `GET` | `readOnlyHint` |
+| `write` | `POST` | none |
+| `destructive` | `PUT`, `PATCH`, `DELETE` | `destructiveHint` |
+
+`generate descriptions` also writes `access` into each tool: the model may raise the level, for example for a payment, but
+not lower it. You can set any level by hand; only `--refresh` replaces it. A multi-step tool is as dangerous as its worst step. These are only hints:
+the server does not block calls, and a client may ignore them.
 
 ### Multi-step tools
 

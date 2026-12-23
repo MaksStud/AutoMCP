@@ -40,13 +40,13 @@ async def test_invalid_answer_gives_none(error: Exception) -> None:
 def test_blank_description_is_rejected() -> None:
     """A whitespace-only description is not a valid answer."""
     with pytest.raises(ValidationError):
-        Submission.model_validate({"description": "  "})
+        Submission.model_validate({"description": "  ", "access": "read"})
 
 
 def test_parameters_are_normalised() -> None:
     """Parameter texts sent as objects or as JSON text are unwrapped; anything else is dropped."""
-    wrapped = Submission.model_validate({"description": "d", "parameters": {"petId": {"description": "Pet id"}, "x": 5}})
-    as_text = Submission.model_validate({"description": "d", "parameters": '{"petId": "Pet id"}'})
+    wrapped = Submission.model_validate({"description": "d", "access": "read", "parameters": {"petId": {"description": "Pet id"}, "x": 5}})
+    as_text = Submission.model_validate({"description": "d", "access": "read", "parameters": '{"petId": "Pet id"}'})
 
     assert wrapped.parameters == {"petId": "Pet id"}
     assert as_text.parameters == {"petId": "Pet id"}
