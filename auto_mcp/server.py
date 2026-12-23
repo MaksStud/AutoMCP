@@ -7,14 +7,15 @@ from typing import Any
 
 import typer
 import uvicorn
+from dotenv import load_dotenv
 
 from auto_mcp.cli.app import ServerCommandLine
 from auto_mcp.cli.server_interface import Server
 from auto_mcp.constants import (
     DEFAULT_BASE_URL,
     DEFAULT_HOST,
-    DEFAULT_LLM_MODEL,
     DEFAULT_PORT,
+    ENV_FILE,
     PARSE_ERROR,
     PARSE_ERROR_MESSAGE,
     SERVER_NAME,
@@ -68,7 +69,7 @@ class AutoMCP(Server):
         :param name: Server name reported to the client in ``initialize``.
         :param tools_file: Path to the file written by ``automcp generate``. The tools are served from it, not from
             ``openapi_file``; ``None`` to build them from ``openapi_file`` on every start.
-        :param llm: The chat model of the LLM features; ``None`` for ``DEFAULT_LLM_MODEL``.
+        :param llm: The chat model of the LLM features; ``None`` for the one in ``LLM_MODEL``.
         """
         self.name = name
         self._is_server = is_server
@@ -77,7 +78,7 @@ class AutoMCP(Server):
         self._port = port
         self._allow_remote_refs = allow_remote_refs
         self._tools_file = ToolsFile(Path(tools_file)) if tools_file is not None else None
-        self._llm = llm if llm is not None else LLMService(DEFAULT_LLM_MODEL)
+        self._llm = llm if llm is not None else LLMService()
         self._registry = Registry(STEPS)
         api_client = ApiClient()
         api_client.base_url = base_url
@@ -85,7 +86,12 @@ class AutoMCP(Server):
         self._context = ServerContext(name, ToolRegistry(), api_client)
 
     def run(self) -> None:
-        """Run the command line: no command starts serving; see ``--help`` for the other commands."""
+        """
+        Run the command line: no command starts serving; see ``--help`` for the other commands.
+
+        Variables from ``.env`` of the current folder are loaded first; those already set win.
+        """
+        load_dotenv(Path.cwd() / ENV_FILE)
         logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(name)s] %(message)s")
         logging.getLogger("httpx").setLevel(logging.WARNING)
 

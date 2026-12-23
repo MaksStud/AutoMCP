@@ -84,16 +84,14 @@ With `tools_file` the server takes its tools only from that file, so a changed s
 change what the agent sees. Three commands write it; keep it in git to review the changes.
 
 ```python
-from auto_mcp import AutoMCP, LLMService
+from auto_mcp import AutoMCP
 
 AutoMCP(is_server=False, openapi_file="petstore.json", base_url="https://petstore3.swagger.io/api/v3",
-        tools_file="tools.json", llm=LLMService("google_genai:gemini-3.5-flash-lite")).run()
+        tools_file="tools.json").run()
 ```
 
 ```bash
 automcp generate tools                  # from the OpenAPI file, no LLM
-pip install langchain-google-genai      # the package of your provider
-export GOOGLE_API_KEY=...
 automcp generate descriptions           # better descriptions, written into the tools
 automcp generate multi-step-tools       # tools that combine several API calls
 ```
@@ -104,6 +102,20 @@ automcp generate multi-step-tools       # tools that combine several API calls
 
 The server does not start until `tools` is generated. `automcp check` shows how the file differs from the spec. Without
 `tools_file` the tools are built from the spec on every start, without improved descriptions and multi-step tools.
+
+### LLM provider
+
+Any provider supported by LangChain works. Install its package (`langchain-google-genai`, `langchain-openai`, ...), copy
+`.env.example` to `.env` and fill it in; `automcp` reads `.env` of the current folder:
+
+```bash
+LLM_MODEL=google_genai:gemini-3.5-flash-lite
+LLM_API_KEY=...
+```
+
+The model is taken from `--model`, then `AutoMCP(llm=LLMService("provider:model"))`, then `LLM_MODEL`. Without `LLM_API_KEY`
+the provider's own variable is used, such as `GOOGLE_API_KEY` or `OPENAI_API_KEY`. `LLM_API_KEY` goes only to the provider
+named in `LLM_MODEL`.
 
 ### Descriptions
 

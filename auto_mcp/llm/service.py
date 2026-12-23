@@ -1,4 +1,5 @@
 import logging
+import os
 from typing import TypeVar
 
 from langchain.chat_models import init_chat_model
@@ -6,6 +7,8 @@ from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, ValidationError
+
+from auto_mcp.constants import DEFAULT_LLM_MODEL, LLM_API_KEY_VARIABLE, LLM_MODEL_VARIABLE
 
 logger = logging.getLogger("auto_mcp")
 
@@ -15,13 +18,23 @@ AnswerT = TypeVar("AnswerT", bound=BaseModel)
 class LLMService:
     """The chat model that every LLM feature of the server talks to."""
 
-    def __init__(self, model_name: str, model: BaseChatModel | None = None) -> None:
+    def __init__(self, model_name: str | None = None, model: BaseChatModel | None = None) -> None:
         """
-        :param model_name: LangChain model as ``provider:model``, e.g. ``google_genai:gemini-3.5-flash-lite``.
+        :param model_name: LangChain model as ``provider:model``, e.g. ``openai:gpt-5``; ``None`` to take it from
+            the ``LLM_MODEL`` environment variable, or ``DEFAULT_LLM_MODEL``.
         :param model: A ready chat model to use instead of creating one from ``model_name``.
         """
-        self.model_name = model_name
+        self._model_name = model_name
         self._model = model
+
+    @property
+    def model_name(self) -> str:
+        """
+        The model to use, looked up late so that ``.env`` is already loaded.
+
+        :returns: The model as ``provider:model``.
+        """
+        return self._model_name or os.environ.get(LLM_MODEL_VARIABLE) or DEFAULT_LLM_MODEL
 
     @property
     def model(self) -> BaseChatModel:
@@ -62,6 +75,20 @@ class LLMService:
         :raises SystemExit: if the provider's package, e.g. ``langchain-google-genai``, is not installed.
         """
         try:
-            return init_chat_model(self.model_name)
+            return init_chat_model(self.model_name, **self._key_options())
         except ImportError as error:
             raise SystemExit(f"{error}") from error
+
+    def _key_options(self) -> dict[str, str]:
+        """
+        Take the API key from ``LLM_API_KEY``.
+
+        The key belongs to the provider of ``LLM_MODEL``, so it is never sent to another one.
+
+        :returns: ``api_key`` for the chat model; empty to let the provider's package find its own variable.
+        """
+        api_key = os.environ.get(LLM_API_KEY_VARIABLE)
+        configured = os.environ.get(LLM_MODEL_VARIABLE) or self.model_name
+        same_provider = configured.split(":")[0] == self.model_name.split(":")[0]
+
+        return {"api_key": api_key} if api_key and same_provider else {}
