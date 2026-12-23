@@ -202,7 +202,7 @@ class AutoMCP(Server):
         if self._descriptions is None:
             return
         if not self._descriptions.exists():
-            logger.warning("%s does not exist yet: run `automcp llm-context run` to generate it", self._descriptions)
+            logger.warning("%s does not exist yet: run `automcp generate descriptions` to generate it", self._descriptions)
             return
 
         overrides = self._overrides.load(self._descriptions)

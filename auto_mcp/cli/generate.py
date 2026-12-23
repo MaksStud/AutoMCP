@@ -7,7 +7,7 @@ from auto_mcp.cli.server_interface import Server
 from auto_mcp.constants import (
     ALLOW_METHOD_OPTION_HELP,
     DEFAULT_MAX_CALLS,
-    LLM_CONTEXT_HELP,
+    GENERATE_HELP,
     MAX_CALLS_OPTION_HELP,
     MODEL_OPTION_HELP,
     REFRESH_OPTION_HELP,
@@ -16,8 +16,8 @@ from auto_mcp.constants import (
 )
 
 
-class LLMContextCommands:
-    """The ``llm-context`` command group of a server."""
+class GenerateCommands:
+    """The ``generate`` command group of a server."""
 
     def __init__(self, server: Server) -> None:
         """
@@ -27,16 +27,16 @@ class LLMContextCommands:
 
     def register(self, app: typer.Typer) -> None:
         """
-        Add the ``llm-context`` group to a command line.
+        Add the ``generate`` group to a command line.
 
         :param app: The command line to extend.
         """
-        group = typer.Typer(help=LLM_CONTEXT_HELP)
-        group.command(name="run")(self.run)
+        group = typer.Typer(help=GENERATE_HELP)
+        group.command()(self.descriptions)
 
-        app.add_typer(group, name="llm-context")
+        app.add_typer(group, name="generate")
 
-    def run(
+    def descriptions(
         self,
         model: Annotated[str | None, typer.Option(help=MODEL_OPTION_HELP)] = None,
         allow_method: Annotated[list[str] | None, typer.Option(help=ALLOW_METHOD_OPTION_HELP)] = None,
