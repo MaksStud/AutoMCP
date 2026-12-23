@@ -220,7 +220,10 @@ class AutoMCP(Server):
 
         llm = LLMService(model) if model else self._llm
         enrich_service = EnrichService(llm, self._context.api_client, samples)
-        enrich_service.run(tools, file, max_calls, allow_methods, skip_tools, refresh)
+        try:
+            enrich_service.run(tools, file, max_calls, allow_methods, skip_tools, refresh)
+        except ToolsFileError as error:
+            sys.exit(str(error))
 
     def generate_multi_step_tools(self, model: str | None, allow_methods: set[str], skip_tools: set[str], refresh: bool, max_tools: int) -> int:
         """
@@ -238,7 +241,10 @@ class AutoMCP(Server):
         tools = self._api_tools()
         llm = LLMService(model) if model else self._llm
 
-        return MultiStepService(llm, file).run(tools, allow_methods, skip_tools, refresh, max_tools)
+        try:
+            return MultiStepService(llm, file).run(tools, allow_methods, skip_tools, refresh, max_tools)
+        except ToolsFileError as error:
+            sys.exit(str(error))
 
     def _required_tools_file(self) -> ToolsFile:
         """

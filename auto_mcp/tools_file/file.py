@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -9,6 +10,7 @@ from auto_mcp.constants import (
     TOOLS_FILE_BAD_TOOL,
     TOOLS_FILE_DUPLICATE,
     TOOLS_FILE_NO_TOOLS,
+    TOOLS_FILE_NOT_SAVED,
     TOOLS_FILE_UNREADABLE,
     TOOLS_FILE_WRONG_SHAPE,
 )
@@ -149,8 +151,17 @@ class ToolsFile:
 
     def _write(self, document: dict[str, Any]) -> None:
         """
-        Save the file.
+        Save the file; the old content stays until the new one is completely written.
 
         :param document: Its new content.
+        :raises ToolsFileError: if the content cannot be encoded or written.
         """
-        self._path.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        draft = self._path.with_name(f"{self._path.name}.tmp")
+        text = json.dumps(document, ensure_ascii=False, indent=2) + "\n"
+
+        try:
+            draft.write_bytes(text.encode("utf-8"))
+            os.replace(draft, self._path)
+        except (OSError, ValueError) as error:
+            draft.unlink(missing_ok=True)
+            raise ToolsFileError(TOOLS_FILE_NOT_SAVED.format(path=self._path, error=error)) from error

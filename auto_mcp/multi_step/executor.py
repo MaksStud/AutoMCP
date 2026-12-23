@@ -50,7 +50,7 @@ class MultiStepExecutor:
         for step in tool.steps:
             try:
                 responses[step.id] = await self._run_step(step, {INPUT: arguments, **responses})
-            except (StepError, MissingValueError) as error:
+            except Exception as error:  # whatever breaks a step, the agent must learn what was already done
                 logger.warning("Step %s of %s failed: %s", step.id, tool.name, error)
                 return self._failure(STEP_FAILED.format(id=step.id, tool=step.tool, reason=error), responses), True
 

@@ -280,3 +280,32 @@ def test_generate_descriptions_leaves_multi_step_tools_alone(tmp_path: Path) -> 
     assert result.exit_code == 0, result.output
     assert len(model.calls) == len(api_tools())
     assert ToolsFile(tmp_path / "tools.json").read_recipes() == [RECIPE]
+
+
+def test_unexpected_failure_of_a_step_still_reports_finished_steps(
+    tmp_path: Path, api: Callable[[Replies], list[str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Whatever breaks a later step, the agent must learn what was already done."""
+    api({"/orders/1": httpx.Response(200, json=ORDER)})
+    server = make_server(tmp_path, RECIPE)
+    original = server._context.api_client.call
+
+    async def call(tool: Any, arguments: dict[str, Any]) -> httpx.Response:
+        """
+        Break the second step.
+
+        :param tool: The called tool.
+        :param arguments: Its arguments.
+        :returns: The response of the first step.
+        :raises KeyError: for ``getPet``.
+        """
+        if tool.name == "getPet":
+            raise KeyError("petId")
+
+        return await original(tool, arguments)
+
+    monkeypatch.setattr(server._context.api_client, "call", call)
+
+    text = server.call_tool("getOrderWithPet", {"orderId": 1})["content"][0]["text"]
+
+    assert "Step pet (getPet) failed" in text and "order: {" in text

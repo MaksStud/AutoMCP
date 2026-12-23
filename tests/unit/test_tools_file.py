@@ -267,3 +267,38 @@ def test_check_reports_a_stale_or_missing_file(write_json: WriteJson, tmp_path: 
     assert missing.exit_code == 1 and "automcp generate tools" in missing.output
     assert fresh.exit_code == 0, fresh.output
     assert stale.exit_code == 1 and "getPet differs from the spec: description" in stale.output
+
+
+def test_failed_save_keeps_the_old_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Neither text that cannot be encoded nor a broken write may cost the user the file."""
+    path = tmp_path / "tools.json"
+    file = ToolsFile(path)
+    file.write_tools([make_tool("a")])
+    before = path.read_text(encoding="utf-8")
+
+    with pytest.raises(ToolsFileError, match="Cannot save"):
+        file.write_recipes([{"name": "\ud83d"}])
+    assert path.read_text(encoding="utf-8") == before
+
+    def fail(self: Path, data: bytes) -> int:
+        """
+        Write half of the data and fail, like a full disk.
+
+        :param data: The data to write.
+        :raises OSError: always.
+        """
+        with open(self, "wb") as target:
+            target.write(data[: len(data) // 2])
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Path, "write_bytes", fail)
+    with pytest.raises(ToolsFileError, match="disk full"):
+        file.write_tools([make_tool("b")])
+    assert path.read_text(encoding="utf-8") == before
+
+
+def test_save_leaves_no_other_files(tmp_path: Path) -> None:
+    """Only the tools file is left in the folder."""
+    ToolsFile(tmp_path / "tools.json").write_tools([make_tool("a")])
+
+    assert [path.name for path in tmp_path.iterdir()] == ["tools.json"]
