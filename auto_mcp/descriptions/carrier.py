@@ -4,20 +4,26 @@ from auto_mcp.openapi.tools import Tool
 
 
 class DescriptionCarrier:
-    """Moves improved descriptions from the saved tools to freshly built ones."""
+    """Moves improved descriptions and access levels from the saved tools to freshly built ones."""
 
     def carry(self, old: list[Tool], new: list[Tool]) -> None:
         """
-        Copy the texts of every described tool to the new tool with the same name.
+        Copy the access level, and the texts if the tool is described, to the new tool with the same name.
+
+        The level belongs to the HTTP method it was given for, so it is dropped when the method changes.
 
         :param old: The tools saved earlier.
         :param new: The tools to update in place.
         """
-        described = {tool.name: tool for tool in old if tool.described}
+        saved = {tool.name: tool for tool in old}
 
         for tool in new:
-            source = described.get(tool.name)
-            if source is not None:
+            source = saved.get(tool.name)
+            if source is None:
+                continue
+            if source.method == tool.method:
+                tool.access = source.access
+            if source.described:
                 tool.description = source.description
                 tool.described = True
                 self._copy(source.input_schema, tool.input_schema)

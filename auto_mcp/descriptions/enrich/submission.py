@@ -3,7 +3,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
 
-from auto_mcp.constants import BLANK_DESCRIPTION, SUBMIT_DESCRIPTION_HELP, SUBMIT_PARAMETERS_HELP
+from auto_mcp.constants import BLANK_DESCRIPTION, SUBMIT_ACCESS_HELP, SUBMIT_DESCRIPTION_HELP, SUBMIT_PARAMETERS_HELP
+from auto_mcp.openapi.access import Access
 
 
 class Submission(BaseModel):
@@ -11,6 +12,7 @@ class Submission(BaseModel):
 
     description: str = Field(description=SUBMIT_DESCRIPTION_HELP)
     parameters: dict[str, str] = Field(default_factory=dict, description=SUBMIT_PARAMETERS_HELP)
+    access: Access = Field(description=SUBMIT_ACCESS_HELP)
 
     @field_validator("description")
     @classmethod

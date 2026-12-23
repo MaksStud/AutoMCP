@@ -42,7 +42,9 @@ WRITER_INSTRUCTIONS: str = (
     "You write documentation for an API tool that an AI agent will call. You get the tool, its input schema and, "
     "when available, real calls of it with their responses. Write a clear description of what the tool does and "
     "when to use it, and a description for each parameter. Use a dotted path (e.g. body.name) for fields inside "
-    "the request body."
+    "the request body. Also say what the tool does to the data, from its method, path and meaning: read if it only "
+    "reads, write if it adds something that can be undone, destructive if it deletes or overwrites data, spends "
+    "money or cannot be undone. A GET that changes data is not read."
 )
 PLANNER_INSTRUCTIONS: str = (
     "You choose arguments to try an API tool against the real API, so that its responses can be documented. Use "
@@ -62,6 +64,7 @@ TOOL_CRASHED: str = "Tool {name} failed: {error!r}"
 UNKNOWN_TOOL: str = "Unknown tool: {name}"
 BLANK_DESCRIPTION: str = "description is blank"
 SUBMIT_DESCRIPTION_HELP: str = "What the tool does and when to use it."
+SUBMIT_ACCESS_HELP: str = "What the tool does to the data: read, write or destructive."
 SUBMIT_PARAMETERS_HELP: str = "Parameter path -> description."
 ARGUMENT_SETS_HELP: str = "Each item is one set of arguments as a JSON object."
 INVALID_SAMPLES: str = "{path} must map tool names to an arguments object or a list of them"
@@ -95,7 +98,7 @@ TOOL_NAME_HELP: str = "Tool name."
 TOOL_ARGUMENTS_HELP: str = "Arguments as a JSON object."
 ARGUMENTS_NOT_OBJECT: str = "Arguments must be a JSON object"
 NO_PROBLEMS_FOUND: str = "No problems found."
-TOOLS_TABLE_COLUMNS: tuple[str, ...] = ("Tool", "Operation", "Description")
+TOOLS_TABLE_COLUMNS: tuple[str, ...] = ("Tool", "Operation", "Access", "Description")
 # Wide enough that long descriptions are not wrapped into many short lines.
 TOOLS_TABLE_WIDTH: int = 200
 

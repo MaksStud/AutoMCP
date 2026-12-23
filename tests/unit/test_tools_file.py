@@ -9,6 +9,7 @@ from typer.testing import CliRunner, Result
 
 from auto_mcp import AutoMCP, LLMService
 from auto_mcp.descriptions.enrich.submission import Submission
+from auto_mcp.openapi.access import Access
 from auto_mcp.openapi.tools import Tool
 from auto_mcp.tools_file.diff import ToolsDiff
 from auto_mcp.tools_file.file import ToolsFile, ToolsFileError
@@ -207,7 +208,7 @@ def test_generate_tools_keeps_descriptions_of_described_tools(write_json: WriteJ
 
 def test_generate_descriptions_works_from_the_file(write_json: WriteJson, tmp_path: Path) -> None:
     """The model describes the saved tools; the spec is not read."""
-    model = FakeModel([Submission(description="Better", parameters={"petId": "Pet id"})])
+    model = FakeModel([Submission(description="Better", access="read", parameters={"petId": "Pet id"})])
     server = make_server(write_json, tmp_path, llm=LLMService("fake:model", model=model))
     invoke(server, "generate", "tools")
     (tmp_path / "openapi.json").unlink()
@@ -302,3 +303,43 @@ def test_save_leaves_no_other_files(tmp_path: Path) -> None:
     ToolsFile(tmp_path / "tools.json").write_tools([make_tool("a")])
 
     assert [path.name for path in tmp_path.iterdir()] == ["tools.json"]
+
+
+def test_access_set_by_hand_survives_generate_tools(write_json: WriteJson, tmp_path: Path) -> None:
+    """The mark stays even on a tool that is not described, and ``check`` accepts it."""
+    server = make_server(write_json, tmp_path)
+    invoke(server, "generate", "tools")
+    file = ToolsFile(tmp_path / "tools.json")
+    tool = file.read_tools()[0]
+    tool.access = Access.DESTRUCTIVE
+    file.write_tools([tool])
+
+    invoke(server, "generate", "tools")
+
+    assert file.read_tools()[0].access is Access.DESTRUCTIVE
+    assert invoke(server, "check").exit_code == 0
+
+
+def test_access_is_dropped_when_the_method_changes(write_json: WriteJson, tmp_path: Path) -> None:
+    """A tool that became ``DELETE`` must not keep the mark it had as ``GET``."""
+    server = make_server(write_json, tmp_path)
+    invoke(server, "generate", "tools")
+    file = ToolsFile(tmp_path / "tools.json")
+    tool = file.read_tools()[0]
+    tool.access = Access.READ
+    file.write_tools([tool])
+    operation = make_spec()["paths"]["/pets/{petId}"]["get"]
+    write_json("openapi.json", {"paths": {"/pets/{petId}": {"delete": operation}}})
+
+    invoke(server, "generate", "tools")
+
+    assert file.read_tools()[0].level is Access.DESTRUCTIVE
+
+
+def test_unknown_access_is_an_error(tmp_path: Path) -> None:
+    """A mistyped level is not silently ignored."""
+    path = tmp_path / "tools.json"
+    path.write_text(json.dumps({"tools": [{**ENTRY, "access": "safe"}]}), encoding="utf-8")
+
+    with pytest.raises(ToolsFileError, match="access"):
+        ToolsFile(path).read_tools()

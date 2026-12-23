@@ -18,7 +18,7 @@ SPEC = {"paths": {
     "/pets/{petId}": {"get": {"operationId": "getPet", "parameters": [PARAMETER]}},
     "/others/{petId}": {"get": {"operationId": "getOther", "parameters": [PARAMETER]}},
 }}
-SUBMIT = {"description": "Better", "parameters": {"petId": "Pet id"}}
+SUBMIT = {"description": "Better", "access": "read", "parameters": {"petId": "Pet id"}}
 
 
 def run_generate_descriptions(

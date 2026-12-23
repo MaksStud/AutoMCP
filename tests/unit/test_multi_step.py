@@ -219,7 +219,9 @@ async def test_multi_step_tools_are_listed_after_the_others(tmp_path: Path) -> N
 
     tools = response["result"]["tools"]
     assert [tool["name"] for tool in tools] == [*[tool.name for tool in api_tools()], "getOrderWithPet"]
-    assert tools[-1] == {name: RECIPE[name] for name in ("name", "description", "inputSchema")}
+    assert tools[-1] == {
+        **{name: RECIPE[name] for name in ("name", "description", "inputSchema")}, "annotations": {"readOnlyHint": True, "destructiveHint": False},
+    }
 
 
 def test_invalid_recipe_is_skipped_with_a_warning(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
@@ -271,7 +273,7 @@ def test_generate_tools_warns_about_recipes_it_broke(
 
 def test_generate_descriptions_leaves_multi_step_tools_alone(tmp_path: Path) -> None:
     """Only API tools are described; the recipes stay as they are."""
-    model = FakeModel([Submission(description="Better") for _ in api_tools()])
+    model = FakeModel([Submission(description="Better", access="read") for _ in api_tools()])
     server = make_server(tmp_path, RECIPE, llm=LLMService("fake:model", model=model))
     skipped = [argument for tool in api_tools() for argument in ("--skip-tool", tool.name)]
 
@@ -309,3 +311,15 @@ def test_unexpected_failure_of_a_step_still_reports_finished_steps(
     text = server.call_tool("getOrderWithPet", {"orderId": 1})["content"][0]["text"]
 
     assert "Step pet (getPet) failed" in text and "order: {" in text
+
+
+def test_multi_step_tool_is_as_dangerous_as_its_worst_step(tmp_path: Path) -> None:
+    """One deleting step makes the whole tool destructive, whatever the recipe claims; the table shows the level."""
+    steps = [RECIPE["steps"][0], {"id": "gone", "tool": "deletePet", "arguments": {"petId": "$order.petId"}}]
+    server = make_server(tmp_path, recipe(steps=steps, output=None, access="read"))
+
+    tool = server.list_tools()[-1]
+    table = CliRunner().invoke(server._cli(), ["tools"]).output
+
+    assert tool.model_dump(by_alias=True)["annotations"] == {"readOnlyHint": False, "destructiveHint": True}
+    assert "destructive" in next(line for line in table.splitlines() if "getOrderWithPet" in line)

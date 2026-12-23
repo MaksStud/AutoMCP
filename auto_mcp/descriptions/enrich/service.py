@@ -12,6 +12,7 @@ from auto_mcp.descriptions.enrich.prompts import PromptBuilder
 from auto_mcp.descriptions.enrich.writer import DescriptionWriter
 from auto_mcp.descriptions.overrides import DescriptionOverrides
 from auto_mcp.llm.service import LLMService
+from auto_mcp.openapi.access import Access
 from auto_mcp.openapi.api_client import ApiClient
 from auto_mcp.openapi.tools import Tool
 from auto_mcp.tools_file.file import ToolsFile
@@ -78,7 +79,9 @@ class EnrichService:
         self, tools: list[Tool], file: ToolsFile, max_calls: int, allow_methods: set[str], skip_tools: set[str], refresh: bool
     ) -> None:
         """
-        Describe the tools one by one and keep the tools file up to date after each of them.
+        Describe the tools one by one, set their access level and keep the tools file up to date after each of them.
+
+        A described tool that has no level yet gets only the level, without API calls.
 
         Tools that can be called without the model go first, so that their responses give real values to the others.
 
@@ -94,18 +97,21 @@ class EnrichService:
         ordered = sorted(tools, key=self._planner.needs_model)
 
         for tool in ordered:
-            if tool.described and not refresh:
+            needs_texts = refresh or not tool.described
+            if not needs_texts and tool.access is not None:
                 continue
 
-            may_call = tool.name not in skip_tools and (tool.method == "get" or tool.method in allow_methods)
+            may_call = needs_texts and tool.name not in skip_tools and (tool.method == "get" or tool.method in allow_methods)
             calls = await self._calls(tool, observations, max_calls) if may_call else []
             submission = await self._writer.write(tool, calls)
             if submission is None:
                 logger.warning("Skipped %s: no descriptions were produced", tool.name)
                 continue
 
-            overrides.apply(tool, submission.model_dump())
-            tool.described = True
+            if needs_texts:
+                overrides.apply(tool, submission.model_dump())
+                tool.described = True
+            tool.access = Access.strictest([submission.access, Access.of_method(tool.method)])
             file.write_tools(tools)
 
     async def _calls(self, tool: Tool, observations: list[str], max_calls: int) -> list[str]:

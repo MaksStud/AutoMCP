@@ -93,7 +93,7 @@ class ToolsFile:
         Turn a tool into its entry in the file.
 
         :param tool: The tool.
-        :returns: Everything needed to show and call the tool; ``described`` only if it is set.
+        :returns: Everything needed to show and call the tool; ``described`` and ``access`` only if they are set.
         """
         entry = {
             "name": tool.name,
@@ -106,7 +106,12 @@ class ToolsFile:
             "responseSchema": tool.response_schema,
         }
 
-        return {**entry, "described": True} if tool.described else entry
+        if tool.described:
+            entry["described"] = True
+        if tool.access is not None:
+            entry["access"] = tool.access.value
+
+        return entry
 
     def _parse(self, entry: Any) -> Tool:
         """
