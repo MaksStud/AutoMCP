@@ -1,3 +1,5 @@
+import re
+
 SERVER_NAME: str = "auto_mcp"
 VERSION: str = "0.1.0"
 
@@ -119,3 +121,17 @@ OVERRIDE_DESCRIPTION_NOT_TEXT: str = "Override for {name} description skipped: i
 OVERRIDE_PARAMETERS_NOT_OBJECT: str = "Override parameters of {name} skipped: they must be an object"
 OVERRIDE_NO_SUCH_PROPERTY: str = "Override for {label} skipped: no such property"
 OVERRIDE_NOT_TEXT: str = "Override for {label} skipped: it must be a non-empty string"
+
+# What a reference such as $order.petId can name.
+STEP_ID_PATTERN: re.Pattern[str] = re.compile(r"[A-Za-z0-9_]+")
+INVALID_STEP_ID: str = "step id {id} must have only letters, digits and _, and must not be input"
+NO_VALUE: str = "there is no value at {reference}"
+RECIPE_PROBLEM: str = "Multi-step tool {name}: {problem}"
+RECIPE_NOT_OBJECT: str = "it must be an object"
+RECIPE_NAME_TAKEN: str = "another tool already has this name"
+RECIPE_REPEATED_STEP: str = "step id {id} is used more than once"
+RECIPE_UNKNOWN_TOOL: str = "step {id} uses unknown tool {tool}"
+RECIPE_UNKNOWN_ARGUMENT: str = "step {id} passes unknown argument {argument}"
+RECIPE_MISSING_ARGUMENT: str = "step {id} does not pass required argument {argument}"
+RECIPE_ARGUMENT_MAY_BE_MISSING: str = "step {id} fills required argument {argument} from an optional input"
+RECIPE_BAD_REFERENCE: str = "{reference} points to nothing"
