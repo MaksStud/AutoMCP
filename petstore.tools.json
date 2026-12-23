@@ -1,0 +1,1522 @@
+{
+  "tools": [
+    {
+      "name": "updatePet",
+      "description": "Updates an existing pet in the store with new details such as name, photo URLs, category, tags, and status.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "required": [
+              "name",
+              "photoUrls"
+            ],
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "format": "int64",
+                "example": 10,
+                "description": "The unique identifier of the pet to be updated."
+              },
+              "name": {
+                "type": "string",
+                "example": "doggie",
+                "description": "The name of the pet (required)."
+              },
+              "category": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer",
+                    "format": "int64",
+                    "example": 1,
+                    "description": "The ID of the pet category."
+                  },
+                  "name": {
+                    "type": "string",
+                    "example": "Dogs",
+                    "description": "The name of the pet category (e.g., 'Dogs')."
+                  }
+                },
+                "xml": {
+                  "name": "category"
+                }
+              },
+              "photoUrls": {
+                "type": "array",
+                "xml": {
+                  "wrapped": true
+                },
+                "items": {
+                  "type": "string",
+                  "xml": {
+                    "name": "photoUrl"
+                  }
+                },
+                "description": "A list of photo URL strings associated with the pet (required)."
+              },
+              "tags": {
+                "type": "array",
+                "xml": {
+                  "wrapped": true
+                },
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "xml": {
+                    "name": "tag"
+                  }
+                },
+                "description": "A list of tags associated with the pet, where each tag contains an id and name."
+              },
+              "status": {
+                "type": "string",
+                "description": "The availability status of the pet in the store (available, pending, or sold).",
+                "enum": [
+                  "available",
+                  "pending",
+                  "sold"
+                ]
+              }
+            },
+            "xml": {
+              "name": "pet"
+            }
+          }
+        },
+        "required": [
+          "body"
+        ]
+      },
+      "method": "put",
+      "path": "/pet",
+      "paramLocations": {},
+      "bodyContentType": "application/json",
+      "responseSchema": {
+        "required": [
+          "name",
+          "photoUrls"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 10
+          },
+          "name": {
+            "type": "string",
+            "example": "doggie"
+          },
+          "category": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "format": "int64",
+                "example": 1
+              },
+              "name": {
+                "type": "string",
+                "example": "Dogs"
+              }
+            },
+            "xml": {
+              "name": "category"
+            }
+          },
+          "photoUrls": {
+            "type": "array",
+            "xml": {
+              "wrapped": true
+            },
+            "items": {
+              "type": "string",
+              "xml": {
+                "name": "photoUrl"
+              }
+            }
+          },
+          "tags": {
+            "type": "array",
+            "xml": {
+              "wrapped": true
+            },
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "xml": {
+                "name": "tag"
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "pet status in the store",
+            "enum": [
+              "available",
+              "pending",
+              "sold"
+            ]
+          }
+        },
+        "xml": {
+          "name": "pet"
+        }
+      },
+      "described": true
+    },
+    {
+      "name": "addPet",
+      "description": "Adds a new pet to the store's inventory by providing pet details such as name, photo URLs, category, tags, and status.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "required": [
+              "name",
+              "photoUrls"
+            ],
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "format": "int64",
+                "example": 10,
+                "description": "The unique identifier of the pet."
+              },
+              "name": {
+                "type": "string",
+                "example": "doggie",
+                "description": "The name of the pet (required)."
+              },
+              "category": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer",
+                    "format": "int64",
+                    "example": 1,
+                    "description": "The unique identifier of the pet category."
+                  },
+                  "name": {
+                    "type": "string",
+                    "example": "Dogs",
+                    "description": "The name of the pet category (e.g., 'Dogs')."
+                  }
+                },
+                "xml": {
+                  "name": "category"
+                }
+              },
+              "photoUrls": {
+                "type": "array",
+                "xml": {
+                  "wrapped": true
+                },
+                "items": {
+                  "type": "string",
+                  "xml": {
+                    "name": "photoUrl"
+                  }
+                },
+                "description": "A list of image URLs representing the pet (required)."
+              },
+              "tags": {
+                "type": "array",
+                "xml": {
+                  "wrapped": true
+                },
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "xml": {
+                    "name": "tag"
+                  }
+                },
+                "description": "A list of tags associated with the pet, each containing an ID and name."
+              },
+              "status": {
+                "type": "string",
+                "description": "The current availability status of the pet in the store ('available', 'pending', or 'sold').",
+                "enum": [
+                  "available",
+                  "pending",
+                  "sold"
+                ]
+              }
+            },
+            "xml": {
+              "name": "pet"
+            }
+          }
+        },
+        "required": [
+          "body"
+        ]
+      },
+      "method": "post",
+      "path": "/pet",
+      "paramLocations": {},
+      "bodyContentType": "application/json",
+      "responseSchema": {
+        "required": [
+          "name",
+          "photoUrls"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 10
+          },
+          "name": {
+            "type": "string",
+            "example": "doggie"
+          },
+          "category": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "format": "int64",
+                "example": 1
+              },
+              "name": {
+                "type": "string",
+                "example": "Dogs"
+              }
+            },
+            "xml": {
+              "name": "category"
+            }
+          },
+          "photoUrls": {
+            "type": "array",
+            "xml": {
+              "wrapped": true
+            },
+            "items": {
+              "type": "string",
+              "xml": {
+                "name": "photoUrl"
+              }
+            }
+          },
+          "tags": {
+            "type": "array",
+            "xml": {
+              "wrapped": true
+            },
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "xml": {
+                "name": "tag"
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "pet status in the store",
+            "enum": [
+              "available",
+              "pending",
+              "sold"
+            ]
+          }
+        },
+        "xml": {
+          "name": "pet"
+        }
+      },
+      "described": true
+    },
+    {
+      "name": "findPetsByStatus",
+      "description": "Finds and returns a list of pets filtered by their status (available, pending, or sold). Use this tool when you need to query pets matching a specific sale or availability status.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "default": "available",
+            "enum": [
+              "available",
+              "pending",
+              "sold"
+            ],
+            "description": "Filter pets by status. Allowed values are 'available', 'pending', or 'sold'. Defaults to 'available'."
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "method": "get",
+      "path": "/pet/findByStatus",
+      "paramLocations": {
+        "status": "query"
+      },
+      "bodyContentType": "application/json",
+      "responseSchema": {
+        "type": "array",
+        "items": {
+          "required": [
+            "name",
+            "photoUrls"
+          ],
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "format": "int64",
+              "example": 10
+            },
+            "name": {
+              "type": "string",
+              "example": "doggie"
+            },
+            "category": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "format": "int64",
+                  "example": 1
+                },
+                "name": {
+                  "type": "string",
+                  "example": "Dogs"
+                }
+              },
+              "xml": {
+                "name": "category"
+              }
+            },
+            "photoUrls": {
+              "type": "array",
+              "xml": {
+                "wrapped": true
+              },
+              "items": {
+                "type": "string",
+                "xml": {
+                  "name": "photoUrl"
+                }
+              }
+            },
+            "tags": {
+              "type": "array",
+              "xml": {
+                "wrapped": true
+              },
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "xml": {
+                  "name": "tag"
+                }
+              }
+            },
+            "status": {
+              "type": "string",
+              "description": "pet status in the store",
+              "enum": [
+                "available",
+                "pending",
+                "sold"
+              ]
+            }
+          },
+          "xml": {
+            "name": "pet"
+          }
+        }
+      },
+      "described": true
+    },
+    {
+      "name": "findPetsByTags",
+      "description": "Finds pet records in the system that match one or more of the specified tags. Use this tool when you need to filter or search for pets based on their tag attributes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "An array of tag strings to filter pets by. Multiple tags can be provided to find pets matching any of the specified tags."
+          }
+        },
+        "required": [
+          "tags"
+        ]
+      },
+      "method": "get",
+      "path": "/pet/findByTags",
+      "paramLocations": {
+        "tags": "query"
+      },
+      "bodyContentType": "application/json",
+      "responseSchema": {
+        "type": "array",
+        "items": {
+          "required": [
+            "name",
+            "photoUrls"
+          ],
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "format": "int64",
+              "example": 10
+            },
+            "name": {
+              "type": "string",
+              "example": "doggie"
+            },
+            "category": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "format": "int64",
+                  "example": 1
+                },
+                "name": {
+                  "type": "string",
+                  "example": "Dogs"
+                }
+              },
+              "xml": {
+                "name": "category"
+              }
+            },
+            "photoUrls": {
+              "type": "array",
+              "xml": {
+                "wrapped": true
+              },
+              "items": {
+                "type": "string",
+                "xml": {
+                  "name": "photoUrl"
+                }
+              }
+            },
+            "tags": {
+              "type": "array",
+              "xml": {
+                "wrapped": true
+              },
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "xml": {
+                  "name": "tag"
+                }
+              }
+            },
+            "status": {
+              "type": "string",
+              "description": "pet status in the store",
+              "enum": [
+                "available",
+                "pending",
+                "sold"
+              ]
+            }
+          },
+          "xml": {
+            "name": "pet"
+          }
+        }
+      },
+      "described": true
+    },
+    {
+      "name": "getPetById",
+      "description": "Retrieves detailed information about a specific pet by its unique ID number. Use this tool when you need to look up a pet's details (such as its name, category, photo URLs, tags, and status) using its petId.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "petId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The unique ID (int64) of the pet to retrieve."
+          }
+        },
+        "required": [
+          "petId"
+        ]
+      },
+      "method": "get",
+      "path": "/pet/{petId}",
+      "paramLocations": {
+        "petId": "path"
+      },
+      "bodyContentType": "application/json",
+      "responseSchema": {
+        "required": [
+          "name",
+          "photoUrls"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 10
+          },
+          "name": {
+            "type": "string",
+            "example": "doggie"
+          },
+          "category": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "format": "int64",
+                "example": 1
+              },
+              "name": {
+                "type": "string",
+                "example": "Dogs"
+              }
+            },
+            "xml": {
+              "name": "category"
+            }
+          },
+          "photoUrls": {
+            "type": "array",
+            "xml": {
+              "wrapped": true
+            },
+            "items": {
+              "type": "string",
+              "xml": {
+                "name": "photoUrl"
+              }
+            }
+          },
+          "tags": {
+            "type": "array",
+            "xml": {
+              "wrapped": true
+            },
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "xml": {
+                "name": "tag"
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "pet status in the store",
+            "enum": [
+              "available",
+              "pending",
+              "sold"
+            ]
+          }
+        },
+        "xml": {
+          "name": "pet"
+        }
+      },
+      "described": true
+    },
+    {
+      "name": "updatePetWithForm",
+      "description": "Updates a pet's name and/or status in the store using form data. Use this tool when you need to modify the details of an existing pet by providing its ID and optionally new values for its name or status.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "petId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The ID of the pet to update. (Required)"
+          },
+          "name": {
+            "type": "string",
+            "description": "The updated name of the pet. (Optional)"
+          },
+          "status": {
+            "type": "string",
+            "description": "The updated status of the pet (e.g., available, pending, sold). (Optional)"
+          }
+        },
+        "required": [
+          "petId"
+        ]
+      },
+      "method": "post",
+      "path": "/pet/{petId}",
+      "paramLocations": {
+        "petId": "path",
+        "name": "query",
+        "status": "query"
+      },
+      "bodyContentType": "application/json",
+      "responseSchema": {
+        "required": [
+          "name",
+          "photoUrls"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 10
+          },
+          "name": {
+            "type": "string",
+            "example": "doggie"
+          },
+          "category": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "format": "int64",
+                "example": 1
+              },
+              "name": {
+                "type": "string",
+                "example": "Dogs"
+              }
+            },
+            "xml": {
+              "name": "category"
+            }
+          },
+          "photoUrls": {
+            "type": "array",
+            "xml": {
+              "wrapped": true
+            },
+            "items": {
+              "type": "string",
+              "xml": {
+                "name": "photoUrl"
+              }
+            }
+          },
+          "tags": {
+            "type": "array",
+            "xml": {
+              "wrapped": true
+            },
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "xml": {
+                "name": "tag"
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "pet status in the store",
+            "enum": [
+              "available",
+              "pending",
+              "sold"
+            ]
+          }
+        },
+        "xml": {
+          "name": "pet"
+        }
+      },
+      "described": true
+    },
+    {
+      "name": "deletePet",
+      "description": "Deletes an existing pet from the store by its ID. An optional API key can be provided for authorization.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "api_key": {
+            "type": "string",
+            "description": "Optional API key used for authentication or authorization to perform the deletion."
+          },
+          "petId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The unique integer ID of the pet to be deleted."
+          }
+        },
+        "required": [
+          "petId"
+        ]
+      },
+      "method": "delete",
+      "path": "/pet/{petId}",
+      "paramLocations": {
+        "api_key": "header",
+        "petId": "path"
+      },
+      "bodyContentType": "application/json",
+      "responseSchema": null,
+      "described": true
+    },
+    {
+      "name": "uploadFile",
+      "description": "Uploads an image for a specific pet. Use this tool when you need to attach an image file along with optional additional metadata to a pet identified by its pet ID.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "petId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "additionalMetadata": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "petId"
+        ]
+      },
+      "method": "post",
+      "path": "/pet/{petId}/uploadImage",
+      "paramLocations": {
+        "petId": "path",
+        "additionalMetadata": "query"
+      },
+      "bodyContentType": "application/json",
+      "responseSchema": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "type": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "xml": {
+          "name": "##default"
+        }
+      },
+      "described": true
+    },
+    {
+      "name": "getInventory",
+      "description": "Returns pet inventories by status, showing a mapping of status codes to their respective counts in the store inventory.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "method": "get",
+      "path": "/store/inventory",
+      "paramLocations": {},
+      "bodyContentType": "application/json",
+      "responseSchema": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "described": true
+    },
+    {
+      "name": "placeOrder",
+      "description": "Place a new order for a pet in the store.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "format": "int64",
+                "example": 10,
+                "description": "Unique identifier for the order."
+              },
+              "petId": {
+                "type": "integer",
+                "format": "int64",
+                "example": 198772,
+                "description": "Identifier of the pet being ordered."
+              },
+              "quantity": {
+                "type": "integer",
+                "format": "int32",
+                "example": 7,
+                "description": "Quantity of pets ordered."
+              },
+              "shipDate": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Estimated shipping date and time in date-time format."
+              },
+              "status": {
+                "type": "string",
+                "description": "Current status of the order (e.g., placed, approved, delivered).",
+                "example": "approved",
+                "enum": [
+                  "placed",
+                  "approved",
+                  "delivered"
+                ]
+              },
+              "complete": {
+                "type": "boolean",
+                "description": "Whether the order is complete (true/false)."
+              }
+            },
+            "xml": {
+              "name": "order"
+            }
+          }
+        },
+        "required": []
+      },
+      "method": "post",
+      "path": "/store/order",
+      "paramLocations": {},
+      "bodyContentType": "application/json",
+      "responseSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 10
+          },
+          "petId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 198772
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "example": 7
+          },
+          "shipDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "description": "Order Status",
+            "example": "approved",
+            "enum": [
+              "placed",
+              "approved",
+              "delivered"
+            ]
+          },
+          "complete": {
+            "type": "boolean"
+          }
+        },
+        "xml": {
+          "name": "order"
+        }
+      },
+      "described": true
+    },
+    {
+      "name": "getOrderById",
+      "description": "Retrieves the details of a specific purchase order by its unique ID. Use this tool when you need to check the status, pet ID, quantity, shipment date, or completion status of an existing store order.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The unique integer ID of the purchase order to retrieve."
+          }
+        },
+        "required": [
+          "orderId"
+        ]
+      },
+      "method": "get",
+      "path": "/store/order/{orderId}",
+      "paramLocations": {
+        "orderId": "path"
+      },
+      "bodyContentType": "application/json",
+      "responseSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 10
+          },
+          "petId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 198772
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "example": 7
+          },
+          "shipDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "description": "Order Status",
+            "example": "approved",
+            "enum": [
+              "placed",
+              "approved",
+              "delivered"
+            ]
+          },
+          "complete": {
+            "type": "boolean"
+          }
+        },
+        "xml": {
+          "name": "order"
+        }
+      },
+      "described": true
+    },
+    {
+      "name": "deleteOrder",
+      "description": "Deletes a purchase order from the store by its unique order ID.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The unique integer identifier of the purchase order to delete."
+          }
+        },
+        "required": [
+          "orderId"
+        ]
+      },
+      "method": "delete",
+      "path": "/store/order/{orderId}",
+      "paramLocations": {
+        "orderId": "path"
+      },
+      "bodyContentType": "application/json",
+      "responseSchema": null,
+      "described": true
+    },
+    {
+      "name": "createUser",
+      "description": "Creates a new user in the system. Use this tool when you need to register a user with their personal details, credentials, and contact information.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "format": "int64",
+                "example": 10,
+                "description": "The unique identifier for the user."
+              },
+              "username": {
+                "type": "string",
+                "example": "theUser",
+                "description": "The unique username for the user."
+              },
+              "firstName": {
+                "type": "string",
+                "example": "John",
+                "description": "The first name of the user."
+              },
+              "lastName": {
+                "type": "string",
+                "example": "James",
+                "description": "The last name of the user."
+              },
+              "email": {
+                "type": "string",
+                "example": "john@email.com",
+                "description": "The email address of the user."
+              },
+              "password": {
+                "type": "string",
+                "example": "12345",
+                "description": "The password for the user account."
+              },
+              "phone": {
+                "type": "string",
+                "example": "12345",
+                "description": "The phone number of the user."
+              },
+              "userStatus": {
+                "type": "integer",
+                "description": "The status of the user account.",
+                "format": "int32",
+                "example": 1
+              }
+            },
+            "xml": {
+              "name": "user"
+            }
+          }
+        },
+        "required": []
+      },
+      "method": "post",
+      "path": "/user",
+      "paramLocations": {},
+      "bodyContentType": "application/json",
+      "responseSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 10
+          },
+          "username": {
+            "type": "string",
+            "example": "theUser"
+          },
+          "firstName": {
+            "type": "string",
+            "example": "John"
+          },
+          "lastName": {
+            "type": "string",
+            "example": "James"
+          },
+          "email": {
+            "type": "string",
+            "example": "john@email.com"
+          },
+          "password": {
+            "type": "string",
+            "example": "12345"
+          },
+          "phone": {
+            "type": "string",
+            "example": "12345"
+          },
+          "userStatus": {
+            "type": "integer",
+            "description": "User Status",
+            "format": "int32",
+            "example": 1
+          }
+        },
+        "xml": {
+          "name": "user"
+        }
+      },
+      "described": true
+    },
+    {
+      "name": "createUsersWithListInput",
+      "description": "Creates multiple users simultaneously by providing an array of user objects in the request body. Use this tool when you need to bulk-create user accounts in a single operation.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "format": "int64",
+                  "example": 10,
+                  "description": "The unique identifier of the user (64-bit integer)."
+                },
+                "username": {
+                  "type": "string",
+                  "example": "theUser",
+                  "description": "The unique username for the user account."
+                },
+                "firstName": {
+                  "type": "string",
+                  "example": "John",
+                  "description": "The first name of the user."
+                },
+                "lastName": {
+                  "type": "string",
+                  "example": "James",
+                  "description": "The last name of the user."
+                },
+                "email": {
+                  "type": "string",
+                  "example": "john@email.com",
+                  "description": "The email address of the user."
+                },
+                "password": {
+                  "type": "string",
+                  "example": "12345",
+                  "description": "The password for the user account."
+                },
+                "phone": {
+                  "type": "string",
+                  "example": "12345",
+                  "description": "The telephone number of the user."
+                },
+                "userStatus": {
+                  "type": "integer",
+                  "description": "The status of the user (32-bit integer).",
+                  "format": "int32",
+                  "example": 1
+                }
+              },
+              "xml": {
+                "name": "user"
+              }
+            }
+          }
+        },
+        "required": []
+      },
+      "method": "post",
+      "path": "/user/createWithList",
+      "paramLocations": {},
+      "bodyContentType": "application/json",
+      "responseSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 10
+          },
+          "username": {
+            "type": "string",
+            "example": "theUser"
+          },
+          "firstName": {
+            "type": "string",
+            "example": "John"
+          },
+          "lastName": {
+            "type": "string",
+            "example": "James"
+          },
+          "email": {
+            "type": "string",
+            "example": "john@email.com"
+          },
+          "password": {
+            "type": "string",
+            "example": "12345"
+          },
+          "phone": {
+            "type": "string",
+            "example": "12345"
+          },
+          "userStatus": {
+            "type": "integer",
+            "description": "User Status",
+            "format": "int32",
+            "example": 1
+          }
+        },
+        "xml": {
+          "name": "user"
+        }
+      },
+      "described": true
+    },
+    {
+      "name": "loginUser",
+      "description": "Logs a user into the system by verifying their username and password via GET request, returning a session token upon successful authentication. Use this tool when you need to authenticate a user.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "The username of the user attempting to log in."
+          },
+          "password": {
+            "type": "string",
+            "description": "The password of the user attempting to log in."
+          }
+        },
+        "required": []
+      },
+      "method": "get",
+      "path": "/user/login",
+      "paramLocations": {
+        "username": "query",
+        "password": "query"
+      },
+      "bodyContentType": "application/json",
+      "responseSchema": {
+        "type": "string"
+      },
+      "described": true
+    },
+    {
+      "name": "logoutUser",
+      "description": "Logs out the currently authenticated user session. Use this endpoint to terminate the active user session and clear authentication credentials.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "method": "get",
+      "path": "/user/logout",
+      "paramLocations": {},
+      "bodyContentType": "application/json",
+      "responseSchema": null,
+      "described": true
+    },
+    {
+      "name": "getUserByName",
+      "description": "Retrieves user details by their unique username. Use this tool when you need to fetch profile information or metadata for a specific user.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "The unique username of the user to retrieve."
+          }
+        },
+        "required": [
+          "username"
+        ]
+      },
+      "method": "get",
+      "path": "/user/{username}",
+      "paramLocations": {
+        "username": "path"
+      },
+      "bodyContentType": "application/json",
+      "responseSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 10
+          },
+          "username": {
+            "type": "string",
+            "example": "theUser"
+          },
+          "firstName": {
+            "type": "string",
+            "example": "John"
+          },
+          "lastName": {
+            "type": "string",
+            "example": "James"
+          },
+          "email": {
+            "type": "string",
+            "example": "john@email.com"
+          },
+          "password": {
+            "type": "string",
+            "example": "12345"
+          },
+          "phone": {
+            "type": "string",
+            "example": "12345"
+          },
+          "userStatus": {
+            "type": "integer",
+            "description": "User Status",
+            "format": "int32",
+            "example": 1
+          }
+        },
+        "xml": {
+          "name": "user"
+        }
+      },
+      "described": true
+    },
+    {
+      "name": "updateUser",
+      "description": "Updates an existing user's information identified by their current username. Use this tool when you need to modify user profile details such as name, email, password, phone number, or user status.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "The current username of the user you want to update."
+          },
+          "body": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "format": "int64",
+                "example": 10,
+                "description": "The unique identifier for the user."
+              },
+              "username": {
+                "type": "string",
+                "example": "theUser",
+                "description": "The new username for the user."
+              },
+              "firstName": {
+                "type": "string",
+                "example": "John",
+                "description": "The new first name of the user."
+              },
+              "lastName": {
+                "type": "string",
+                "example": "James",
+                "description": "The new last name of the user."
+              },
+              "email": {
+                "type": "string",
+                "example": "john@email.com",
+                "description": "The new email address for the user."
+              },
+              "password": {
+                "type": "string",
+                "example": "12345",
+                "description": "The new password for the user."
+              },
+              "phone": {
+                "type": "string",
+                "example": "12345",
+                "description": "The new phone number for the user."
+              },
+              "userStatus": {
+                "type": "integer",
+                "description": "The status of the user (e.g., active, inactive).",
+                "format": "int32",
+                "example": 1
+              }
+            },
+            "xml": {
+              "name": "user"
+            }
+          }
+        },
+        "required": [
+          "username"
+        ]
+      },
+      "method": "put",
+      "path": "/user/{username}",
+      "paramLocations": {
+        "username": "path"
+      },
+      "bodyContentType": "application/json",
+      "responseSchema": null,
+      "described": true
+    },
+    {
+      "name": "deleteUser",
+      "description": "Deletes an existing user resource based on the specified username.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "The unique username of the user to be deleted."
+          }
+        },
+        "required": [
+          "username"
+        ]
+      },
+      "method": "delete",
+      "path": "/user/{username}",
+      "paramLocations": {
+        "username": "path"
+      },
+      "bodyContentType": "application/json",
+      "responseSchema": null,
+      "described": true
+    }
+  ],
+  "multi_step_tools": []
+}
