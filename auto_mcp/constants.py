@@ -1,7 +1,7 @@
 import re
 
 SERVER_NAME: str = "auto_mcp"
-VERSION: str = "0.1.0"
+VERSION: str = "0.2.0"
 
 # Standard JSON-RPC 2.0 error codes.
 PARSE_ERROR: int = -32700
