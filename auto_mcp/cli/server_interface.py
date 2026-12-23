@@ -19,6 +19,14 @@ class Server(ABC):
         """
 
     @abstractmethod
+    def generate_tools(self) -> int:
+        """
+        Build the tools from the OpenAPI file and save them in the tools file.
+
+        :returns: How many tools were saved.
+        """
+
+    @abstractmethod
     def enrich(
         self, model: str | None, max_calls: int, allow_methods: set[str], skip_tools: set[str], refresh: bool, samples: Path | None
     ) -> None:
@@ -29,7 +37,7 @@ class Server(ABC):
         :param max_calls: API calls the model may make per tool.
         :param allow_methods: Lower-case methods, besides ``get``, whose tools the model may call.
         :param skip_tools: Names of tools the model must not call.
-        :param refresh: Regenerate every tool and discard what the file already has.
+        :param refresh: Describe every tool again, not only those without descriptions of their own.
         :param samples: JSON file with argument sets to try per tool; ``None`` for none.
         """
 
@@ -38,7 +46,7 @@ class Server(ABC):
         """
         Load the tools as the agent sees them.
 
-        :returns: The tools with the description overrides applied.
+        :returns: The tools.
         """
 
     @abstractmethod
@@ -54,7 +62,7 @@ class Server(ABC):
     @abstractmethod
     def check(self) -> list[str]:
         """
-        Check that the spec loads and that the descriptions file matches its tools.
+        Check that the spec loads and that the tools file is usable.
 
         :returns: One message per problem; empty if everything is fine.
         """

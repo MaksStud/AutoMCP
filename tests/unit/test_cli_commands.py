@@ -9,7 +9,6 @@ from typer.testing import CliRunner, Result
 from auto_mcp import AutoMCP
 from auto_mcp.cli.project import ProjectCommandLine
 from auto_mcp.constants import APP_FILE
-from auto_mcp.descriptions.overrides import DescriptionOverrides
 
 WriteJson = Callable[[str, dict[str, Any]], Path]
 PARAMETER = {"name": "petId", "in": "path", "required": True, "schema": {"type": "integer"}}
@@ -40,12 +39,10 @@ def invoke(server: AutoMCP, args: list[str]) -> Result:
 
 def test_tools_lists_names_operations_and_descriptions(write_json: WriteJson) -> None:
     """``tools`` shows every tool with its operation and the description the agent will see."""
-    overrides = write_json("o.json", {"tools": {"getPet": {"description": "Fetch one pet"}}})
-
-    result = invoke(make(write_json, descriptions=str(overrides)), ["tools"])
+    result = invoke(make(write_json), ["tools"])
 
     assert result.exit_code == 0, result.output
-    assert "getPet" in result.output and "GET /pets/{petId}" in result.output and "Fetch one pet" in result.output
+    assert "getPet" in result.output and "GET /pets/{petId}" in result.output and "Get a pet" in result.output
 
 
 def test_call_prints_the_api_result(write_json: WriteJson, mock_api: list[httpx.Request]) -> None:
@@ -67,22 +64,10 @@ def test_call_failures_exit_with_error(write_json: WriteJson, mock_api: list[htt
 
 
 def test_check_passes_for_a_clean_setup(write_json: WriteJson) -> None:
-    """``check`` exits 0 when the spec loads and the descriptions file matches."""
-    overrides = write_json("o.json", {"tools": {"getPet": {"description": "d", "parameters": {"petId": "id"}}}})
-
-    result = invoke(make(write_json, descriptions=str(overrides)), ["check"])
+    """``check`` exits 0 when the spec loads."""
+    result = invoke(make(write_json), ["check"])
 
     assert result.exit_code == 0, result.output
-
-
-def test_check_reports_stale_descriptions(write_json: WriteJson) -> None:
-    """Entries for tools or parameters that no longer exist are listed and fail the check."""
-    overrides = write_json("o.json", {"tools": {"gone": {"description": "d"}, "getPet": {"parameters": {"nope": "x"}}}})
-
-    result = invoke(make(write_json, descriptions=str(overrides)), ["check"])
-
-    assert result.exit_code == 1
-    assert "gone" in result.output and "getPet parameter nope" in result.output
 
 
 def test_check_reports_a_broken_spec(tmp_path: Path) -> None:
@@ -113,14 +98,6 @@ def test_serve_uses_constructor_settings_unless_overridden(write_json: WriteJson
     assert started == [expected]
 
 
-def test_serve_starts_before_the_descriptions_file_exists(write_json: WriteJson, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """A ``descriptions`` file that is not generated yet does not stop the server."""
-    server = make(write_json, descriptions=str(tmp_path / "not-yet.json"))
-    monkeypatch.setattr(server, "_run_stdio", lambda: None)
-
-    assert invoke(server, ["serve"]).exit_code == 0
-
-
 def test_init_creates_main_py(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """``automcp init`` writes a runnable ``main.py`` with the given spec and API."""
     monkeypatch.chdir(tmp_path)
@@ -129,7 +106,8 @@ def test_init_creates_main_py(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
 
     assert result.exit_code == 0, result.output
     text = (tmp_path / "main.py").read_text(encoding="utf-8")
-    assert 'openapi_file="api.json"' in text and 'base_url="https://api.example.com"' in text
+    assert 'openapi_file="api.json"' in text and 'base_url="https://api.example.com"' in text and 'tools_file="tools.json"' in text
+    assert "automcp generate tools" in result.output
     compile(text, "main.py", "exec")
 
 
@@ -151,13 +129,3 @@ def test_commands_without_main_py_point_to_init(tmp_path: Path, monkeypatch: pyt
     result = CliRunner().invoke(ProjectCommandLine(tmp_path / APP_FILE).build(), ["--help"])
 
     assert "init" in result.output
-
-
-def test_overrides_problems_are_returned(write_json: WriteJson) -> None:
-    """``DescriptionOverrides.apply`` reports what it skipped so ``check`` can show it."""
-    server = make(write_json)
-    server._load_tools()
-
-    problems = DescriptionOverrides().apply(server._context.tools, {"gone": {}})
-
-    assert problems == ["Override for unknown tool gone skipped"]

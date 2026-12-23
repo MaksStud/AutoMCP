@@ -1,7 +1,4 @@
-import json
 import logging
-from collections.abc import Iterable
-from pathlib import Path
 from typing import Any
 
 from auto_mcp.constants import (
@@ -9,76 +6,28 @@ from auto_mcp.constants import (
     OVERRIDE_NO_SUCH_PROPERTY,
     OVERRIDE_NOT_TEXT,
     OVERRIDE_PARAMETERS_NOT_OBJECT,
-    OVERRIDE_UNKNOWN_TOOL,
-    OVERRIDES_UNREADABLE,
-    OVERRIDES_WRONG_SHAPE,
 )
-from auto_mcp.openapi.tools import Tool, ToolRegistry
+from auto_mcp.openapi.tools import Tool
 
 logger = logging.getLogger("auto_mcp")
 
-ToolOverrides = dict[str, dict[str, Any]]
-
-
-class OverridesError(ValueError):
-    """The overrides file is missing, unreadable or has the wrong shape."""
-
 
 class DescriptionOverrides:
-    """Reads the descriptions file and puts its texts into the tools."""
+    """Puts improved descriptions into a tool."""
 
-    def load(self, path: Path) -> ToolOverrides:
+    def apply(self, tool: Tool, entry: dict[str, Any]) -> None:
         """
-        Read an overrides file.
+        Replace the descriptions of a tool and of its parameters.
 
-        :param path: Path to the JSON file shaped ``{"tools": {<tool name>: {...}}}``.
-        :returns: The ``tools`` mapping: tool name -> its override entry.
-        :raises OverridesError: if the file is missing, is not valid JSON or has the wrong top-level shape.
+        Parts that match nothing or have the wrong type are skipped with a warning.
+
+        :param tool: The tool to update in place.
+        :param entry: ``{"description": str, "parameters": {dotted path: str}}``.
         """
-        try:
-            document = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as error:
-            raise OverridesError(OVERRIDES_UNREADABLE.format(path=path, error=error)) from error
-
-        tools = document.get("tools") if isinstance(document, dict) else None
-        if not isinstance(tools, dict) or not self._all_objects(tools.values()):
-            raise OverridesError(OVERRIDES_WRONG_SHAPE.format(path=path))
-
-        return tools
-
-    def apply(self, registry: ToolRegistry, overrides: ToolOverrides) -> list[str]:
-        """
-        Replace tool and parameter descriptions with the ones from the overrides.
-
-        Entries that match nothing or have the wrong type are skipped with a warning.
-
-        :param registry: The tools to update in place.
-        :param overrides: Tool name -> ``{"description": str, "parameters": {dotted path: str}}``.
-        :returns: One message per skipped entry; empty if everything applied.
-        """
-        problems: list[str] = []
-        entries = overrides.items()
-
-        for name, entry in entries:
-            tool = registry.get(name)
-            if tool is None:
-                problems.append(OVERRIDE_UNKNOWN_TOOL.format(name=name))
-            else:
-                problems.extend(self._apply_entry(tool, entry))
+        problems = self._apply_entry(tool, entry)
 
         for problem in problems:
             logger.warning(problem)
-
-        return problems
-
-    def _all_objects(self, values: Iterable[Any]) -> bool:
-        """
-        Check that every value is a JSON object.
-
-        :param values: The values to check.
-        :returns: ``True`` if all of them are dicts.
-        """
-        return all(isinstance(value, dict) for value in values)
 
     def _apply_entry(self, tool: Tool, entry: dict[str, Any]) -> list[str]:
         """

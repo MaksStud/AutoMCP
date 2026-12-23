@@ -22,7 +22,7 @@ SUBMIT = {"description": "Better", "parameters": {"petId": "Pet id"}}
 
 
 def run_generate_descriptions(
-    model: FakeModel, write_json: Callable[[str, dict[str, Any]], Path], args: list[str], descriptions: Path | None
+    model: FakeModel, write_json: Callable[[str, dict[str, Any]], Path], args: list[str], tools_file: Path | None
 ) -> Any:
     """
     Run ``generate descriptions`` on a server for ``SPEC`` with a fake chat model.
@@ -30,26 +30,29 @@ def run_generate_descriptions(
     :param model: The fake model.
     :param write_json: Helper that writes the spec.
     :param args: Arguments after the ``generate descriptions`` command.
-    :param descriptions: The ``descriptions`` file given to ``AutoMCP``, or ``None``.
+    :param tools_file: The ``tools_file`` given to ``AutoMCP``, generated first; or ``None``.
     :returns: The ``CliRunner`` result.
     """
     spec = write_json("spec.json", SPEC)
     llm = LLMService("fake:model", model=model)
-    descriptions_file = str(descriptions) if descriptions else None
-    server = AutoMCP(False, str(spec), base_url="http://api.test", headers={"X-Key": "a=b"}, descriptions=descriptions_file, llm=llm)
+    server = AutoMCP(False, str(spec), base_url="http://api.test", headers={"X-Key": "a=b"}, tools_file=str(tools_file) if tools_file else None, llm=llm)
+    if tools_file is not None:
+        server.generate_tools()
 
     return CliRunner().invoke(server._cli(), ["generate", "descriptions", *args])
 
 
-def test_generate_descriptions_writes_the_descriptions_file(write_json: Callable[[str, dict[str, Any]], Path], tmp_path: Path) -> None:
-    """``generate descriptions`` describes every tool and writes the file given as ``descriptions``."""
-    out = tmp_path / "overrides.json"
+def test_generate_descriptions_writes_into_the_tools_file(write_json: Callable[[str, dict[str, Any]], Path], tmp_path: Path) -> None:
+    """``generate descriptions`` describes every tool and writes the texts into the tools of ``tools_file``."""
+    out = tmp_path / "tools.json"
     model = FakeModel([Submission(**SUBMIT), Submission(**SUBMIT)])
 
     result = run_generate_descriptions(model, write_json, ["--skip-tool", "getPet", "--skip-tool", "getOther"], out)
 
     assert result.exit_code == 0, result.output
-    assert json.loads(out.read_text())["tools"] == {"getPet": SUBMIT, "getOther": SUBMIT}
+    tools = json.loads(out.read_text())["tools"]
+    assert [(tool["name"], tool["description"], tool["described"]) for tool in tools] == [("getPet", "Better", True), ("getOther", "Better", True)]
+    assert tools[0]["inputSchema"]["properties"]["petId"]["description"] == "Pet id"
 
 
 def test_generate_descriptions_uses_server_headers_and_skips_named_tools(
@@ -72,15 +75,15 @@ def test_generate_descriptions_rejects_unknown_skip_tool_name(write_json: Callab
 
     assert result.exit_code != 0
     assert "getpet" in str(result.exception) + result.output
-    assert not out.exists()
+    assert "described" not in out.read_text()
 
 
-def test_generate_descriptions_needs_a_descriptions_file(write_json: Callable[[str, dict[str, Any]], Path]) -> None:
-    """Without ``descriptions=...`` there is nowhere to write, and the command says so."""
+def test_generate_descriptions_needs_a_tools_file(write_json: Callable[[str, dict[str, Any]], Path]) -> None:
+    """Without ``tools_file=...`` there is nowhere to write, and the command says so."""
     result = run_generate_descriptions(FakeModel([]), write_json, [], None)
 
     assert result.exit_code != 0
-    assert "descriptions" in str(result.exception) + result.output
+    assert "tools_file=" in str(result.exception) + result.output
 
 
 def test_automcp_runs_main_py_of_the_current_directory(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

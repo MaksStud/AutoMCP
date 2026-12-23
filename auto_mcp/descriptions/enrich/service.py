@@ -10,16 +10,17 @@ from auto_mcp.descriptions.enrich.arguments import ArgumentPlanner
 from auto_mcp.descriptions.enrich.probe import ApiProbe
 from auto_mcp.descriptions.enrich.prompts import PromptBuilder
 from auto_mcp.descriptions.enrich.writer import DescriptionWriter
-from auto_mcp.descriptions.overrides import DescriptionOverrides, ToolOverrides
+from auto_mcp.descriptions.overrides import DescriptionOverrides
 from auto_mcp.llm.service import LLMService
 from auto_mcp.openapi.api_client import ApiClient
 from auto_mcp.openapi.tools import Tool
+from auto_mcp.tools_file.file import ToolsFile
 
 logger = logging.getLogger("auto_mcp")
 
 
 class EnrichService:
-    """Writes better tool descriptions with an LLM, from the spec and real calls, into the descriptions file."""
+    """Writes better tool descriptions with an LLM, from the spec and real calls, into the tools file."""
 
     def __init__(self, llm: LLMService, api_client: ApiClient, samples_file: Path | None = None) -> None:
         """
@@ -36,16 +37,16 @@ class EnrichService:
         self._probe = ApiProbe(api_client)
         self._writer = DescriptionWriter(llm, prompts)
 
-    def run(self, tools: list[Tool], out: Path, max_calls: int, allow_methods: set[str], skip_tools: set[str], refresh: bool) -> None:
+    def run(self, tools: list[Tool], file: ToolsFile, max_calls: int, allow_methods: set[str], skip_tools: set[str], refresh: bool) -> None:
         """
-        Describe the tools and write the results into ``out``.
+        Describe the tools and save them in the tools file.
 
         :param tools: The tools to describe.
-        :param out: The descriptions file.
+        :param file: The tools file to save them in.
         :param max_calls: API calls per tool.
         :param allow_methods: Lower-case methods, besides ``get``, whose tools may be called.
         :param skip_tools: Names of tools that must not be called.
-        :param refresh: Regenerate every tool and discard what the file already has.
+        :param refresh: Describe every tool again, not only those without descriptions of their own.
         :raises SystemExit: if ``skip_tools`` names a tool that does not exist.
         """
         known = {tool.name for tool in tools}
@@ -53,47 +54,47 @@ class EnrichService:
         if unknown:
             sys.exit(UNKNOWN_SKIP_TOOL.format(names=", ".join(sorted(unknown))))
 
-        asyncio.run(self._enrich_all_and_close(tools, out, max_calls, allow_methods, skip_tools, refresh))
+        asyncio.run(self._enrich_all_and_close(tools, file, max_calls, allow_methods, skip_tools, refresh))
 
     async def _enrich_all_and_close(
-        self, tools: list[Tool], out: Path, max_calls: int, allow_methods: set[str], skip_tools: set[str], refresh: bool
+        self, tools: list[Tool], file: ToolsFile, max_calls: int, allow_methods: set[str], skip_tools: set[str], refresh: bool
     ) -> None:
         """
         Run ``enrich_all`` and close the API client afterwards.
 
         :param tools: The tools to describe.
-        :param out: The descriptions file.
+        :param file: The tools file to save them in.
         :param max_calls: API calls per tool.
         :param allow_methods: Lower-case methods, besides ``get``, whose tools may be called.
         :param skip_tools: Names of tools that must not be called.
-        :param refresh: Describe every tool again, discarding entries already in the file.
+        :param refresh: Describe every tool again, not only those without descriptions of their own.
         """
         try:
-            await self.enrich_all(tools, out, max_calls, allow_methods, skip_tools, refresh)
+            await self.enrich_all(tools, file, max_calls, allow_methods, skip_tools, refresh)
         finally:
             await self._api_client.aclose()
 
     async def enrich_all(
-        self, tools: list[Tool], out: Path, max_calls: int, allow_methods: set[str], skip_tools: set[str], refresh: bool
+        self, tools: list[Tool], file: ToolsFile, max_calls: int, allow_methods: set[str], skip_tools: set[str], refresh: bool
     ) -> None:
         """
-        Describe the tools one by one and keep the descriptions file up to date after each of them.
+        Describe the tools one by one and keep the tools file up to date after each of them.
 
         Tools that can be called without the model go first, so that their responses give real values to the others.
 
         :param tools: The tools to describe.
-        :param out: The descriptions file; read first if it exists, rewritten after every tool.
+        :param file: The tools file, rewritten after every tool.
         :param max_calls: API calls per tool.
         :param allow_methods: Lower-case methods, besides ``get``, whose tools may be called.
         :param skip_tools: Names of tools that must not be called.
-        :param refresh: Describe every tool again, discarding entries already in the file.
+        :param refresh: Describe every tool again, not only those without descriptions of their own.
         """
-        results: ToolOverrides = DescriptionOverrides().load(out) if out.exists() and not refresh else {}
+        overrides = DescriptionOverrides()
         observations: list[str] = []
         ordered = sorted(tools, key=self._planner.needs_model)
 
         for tool in ordered:
-            if tool.name in results:
+            if tool.described and not refresh:
                 continue
 
             may_call = tool.name not in skip_tools and (tool.method == "get" or tool.method in allow_methods)
@@ -103,8 +104,9 @@ class EnrichService:
                 logger.warning("Skipped %s: no descriptions were produced", tool.name)
                 continue
 
-            results[tool.name] = submission.model_dump()
-            self._write(out, results)
+            overrides.apply(tool, submission.model_dump())
+            tool.described = True
+            file.write_tools(tools)
 
     async def _calls(self, tool: Tool, observations: list[str], max_calls: int) -> list[str]:
         """
@@ -147,13 +149,3 @@ class EnrichService:
             samples[name] = argument_sets
 
         return samples
-
-    def _write(self, out: Path, results: ToolOverrides) -> None:
-        """
-        Save the descriptions file.
-
-        :param out: The file to write.
-        :param results: Tool name -> override entry.
-        """
-        document: dict[str, Any] = {"tools": results}
-        out.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

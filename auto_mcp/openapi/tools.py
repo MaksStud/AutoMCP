@@ -39,9 +39,11 @@ class Tool(BaseTool):
 
     method: str = Field(exclude=True)
     path: str = Field(exclude=True)
-    param_locations: dict[str, str] = Field(exclude=True)
-    body_content_type: str = Field(default=JSON_CONTENT_TYPE, exclude=True)
-    response_schema: dict[str, Any] | None = Field(default=None, exclude=True)
+    param_locations: dict[str, str] = Field(alias="paramLocations", exclude=True)
+    body_content_type: str = Field(default=JSON_CONTENT_TYPE, alias="bodyContentType", exclude=True)
+    response_schema: dict[str, Any] | None = Field(default=None, alias="responseSchema", exclude=True)
+    # Set once an LLM or a person wrote the descriptions, so that regenerating the tools keeps them.
+    described: bool = Field(default=False, exclude=True)
 
 
 class ToolRegistry:

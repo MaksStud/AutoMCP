@@ -72,7 +72,7 @@ if __name__ == "__main__":
         is_server=False,
         openapi_file="{openapi_file}",
         base_url="{base_url}",
-        descriptions="overrides.json",
+        tools_file="tools.json",
     ).run()
 """
 
@@ -80,10 +80,9 @@ GENERATE_HELP: str = "Generate the files the server reads."
 MODEL_OPTION_HELP: str = "LangChain model as provider:model; default from AutoMCP(llm=...)."
 ALLOW_METHOD_OPTION_HELP: str = "Also call tools of this method (besides get); repeatable."
 SKIP_TOOL_OPTION_HELP: str = "Never call this tool, even if it is a get; repeatable."
-REFRESH_OPTION_HELP: str = "Regenerate every tool and discard hand edits."
+REFRESH_OPTION_HELP: str = "Regenerate everything and discard hand edits."
 MAX_CALLS_OPTION_HELP: str = "API calls per tool."
 UNKNOWN_SKIP_TOOL: str = "No such tool for --skip-tool: {names}"
-DESCRIPTIONS_FILE_MISSING: str = 'Pass descriptions="overrides.json" to AutoMCP to choose the file that enrich writes.'
 
 SERVER_APP_HELP: str = "MCP server. Without a command it starts serving."
 HTTP_OPTION_HELP: str = "Transport; default from AutoMCP(is_server=...)."
@@ -103,11 +102,16 @@ PROJECT_APP_HELP: str = (
 OPENAPI_FILE_OPTION_HELP: str = "OpenAPI JSON file of the API."
 BASE_URL_OPTION_HELP: str = "Base URL of the API."
 APP_FILE_EXISTS: str = f"{APP_FILE} already exists"
-APP_FILE_CREATED: str = "Created {path}"
+APP_FILE_CREATED: str = "Created {path}. Next: run `automcp generate tools`."
 
-OVERRIDES_UNREADABLE: str = "Cannot read overrides file {path}: {error}"
-OVERRIDES_WRONG_SHAPE: str = 'Overrides file {path} must look like {{"tools": {{"<tool>": {{...}}}}}}'
-OVERRIDE_UNKNOWN_TOOL: str = "Override for unknown tool {name} skipped"
+TOOLS_FILE_NOT_SET: str = 'Pass tools_file="tools.json" to AutoMCP to choose the file that `automcp generate` writes.'
+TOOLS_FILE_NO_TOOLS: str = "{path} has no tools yet: run `automcp generate tools`"
+TOOLS_FILE_UNREADABLE: str = "Cannot read tools file {path}: {error}"
+TOOLS_FILE_WRONG_SHAPE: str = 'Tools file {path} must look like {{"tools": [...], "multi_step_tools": [...]}}'
+TOOLS_FILE_BAD_TOOL: str = "Tools file {path} has an unusable tool: {error}"
+TOOLS_FILE_DUPLICATE: str = "Tools file {path} has tools with the same name more than once: {names}"
+TOOLS_GENERATED: str = "Generated {count} tools."
+
 OVERRIDE_DESCRIPTION_NOT_TEXT: str = "Override for {name} description skipped: it must be a non-empty string"
 OVERRIDE_PARAMETERS_NOT_OBJECT: str = "Override parameters of {name} skipped: they must be an object"
 OVERRIDE_NO_SUCH_PROPERTY: str = "Override for {label} skipped: no such property"

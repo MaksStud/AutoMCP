@@ -13,6 +13,7 @@ from auto_mcp.constants import (
     REFRESH_OPTION_HELP,
     SAMPLES_OPTION_HELP,
     SKIP_TOOL_OPTION_HELP,
+    TOOLS_GENERATED,
 )
 
 
@@ -32,9 +33,16 @@ class GenerateCommands:
         :param app: The command line to extend.
         """
         group = typer.Typer(help=GENERATE_HELP)
+        group.command()(self.tools)
         group.command()(self.descriptions)
 
         app.add_typer(group, name="generate")
+
+    def tools(self) -> None:
+        """Build the tools from the OpenAPI file and save them in ``tools_file``."""
+        count = self._server.generate_tools()
+
+        typer.echo(TOOLS_GENERATED.format(count=count))
 
     def descriptions(
         self,
@@ -45,7 +53,7 @@ class GenerateCommands:
         max_calls: Annotated[int, typer.Option(help=MAX_CALLS_OPTION_HELP)] = DEFAULT_MAX_CALLS,
         samples: Annotated[Path | None, typer.Option(exists=True, dir_okay=False, help=SAMPLES_OPTION_HELP)] = None,
     ) -> None:
-        """Let an LLM study the tools and write better descriptions into the file set as ``descriptions``."""
+        """Let an LLM study the tools and write better descriptions into ``tools_file``."""
         allow_methods = {method.lower() for method in allow_method or []}
         skip_tools = set(skip_tool or [])
 
