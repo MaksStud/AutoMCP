@@ -42,6 +42,19 @@ class Server(ABC):
         """
 
     @abstractmethod
+    def generate_multi_step_tools(self, model: str | None, allow_methods: set[str], skip_tools: set[str], refresh: bool, max_tools: int) -> int:
+        """
+        Generate multi-step tools with an LLM and save them in the tools file.
+
+        :param model: LangChain model as ``provider:model``; ``None`` for the configured one.
+        :param allow_methods: Lower-case methods, besides ``get``, whose tools may be used in steps.
+        :param skip_tools: Names of tools that must not be used.
+        :param refresh: Replace the saved multi-step tools instead of adding to them.
+        :param max_tools: How many new tools to save at most.
+        :returns: How many tools were saved.
+        """
+
+    @abstractmethod
     def list_tools(self) -> list[BaseTool]:
         """
         Load the tools as the agent sees them.

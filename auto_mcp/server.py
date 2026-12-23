@@ -23,6 +23,7 @@ from auto_mcp.constants import (
 from auto_mcp.descriptions.carrier import DescriptionCarrier
 from auto_mcp.descriptions.enrich.service import EnrichService
 from auto_mcp.llm.service import LLMService
+from auto_mcp.multi_step.service import MultiStepService
 from auto_mcp.multi_step.tool import MultiStepTool
 from auto_mcp.multi_step.validator import RecipeValidator
 from auto_mcp.openapi.api_client import ApiClient
@@ -220,6 +221,24 @@ class AutoMCP(Server):
         llm = LLMService(model) if model else self._llm
         enrich_service = EnrichService(llm, self._context.api_client, samples)
         enrich_service.run(tools, file, max_calls, allow_methods, skip_tools, refresh)
+
+    def generate_multi_step_tools(self, model: str | None, allow_methods: set[str], skip_tools: set[str], refresh: bool, max_tools: int) -> int:
+        """
+        Let an LLM combine the tools of the tools file into multi-step ones and save them there.
+
+        :param model: LangChain model as ``provider:model``; ``None`` for the ``llm`` given to ``AutoMCP``.
+        :param allow_methods: Lower-case methods, besides ``get``, whose tools may be used in steps.
+        :param skip_tools: Names of tools that must not be used.
+        :param refresh: Replace the saved multi-step tools instead of adding to them.
+        :param max_tools: How many new tools to save at most.
+        :returns: How many tools were saved.
+        :raises SystemExit: if there is no ``tools_file``, it is unusable, or the model gave nothing usable.
+        """
+        file = self._required_tools_file()
+        tools = self._api_tools()
+        llm = LLMService(model) if model else self._llm
+
+        return MultiStepService(llm, file).run(tools, allow_methods, skip_tools, refresh, max_tools)
 
     def _required_tools_file(self) -> ToolsFile:
         """
