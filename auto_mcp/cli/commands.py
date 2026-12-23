@@ -17,7 +17,8 @@ from auto_mcp.constants import (
     TOOLS_TABLE_COLUMNS,
     TOOLS_TABLE_WIDTH,
 )
-from auto_mcp.openapi.tools import Tool
+from auto_mcp.multi_step.tool import MultiStepTool
+from auto_mcp.openapi.tools import BaseTool
 
 
 class ServerCommands:
@@ -70,7 +71,7 @@ class ServerCommands:
             raise typer.Exit(1)
 
     def check(self) -> None:
-        """Check the spec and the descriptions file without starting the server."""
+        """Check the spec and the tools file without starting the server."""
         problems = self._server.check()
         for problem in problems:
             typer.echo(problem)
@@ -79,7 +80,7 @@ class ServerCommands:
             raise typer.Exit(1)
         typer.echo(NO_PROBLEMS_FOUND)
 
-    def _print_tools(self, tools: list[Tool]) -> None:
+    def _print_tools(self, tools: list[BaseTool]) -> None:
         """
         Print tools as a table.
 
@@ -87,9 +88,21 @@ class ServerCommands:
         """
         table = Table(*TOOLS_TABLE_COLUMNS)
         for tool in tools:
-            table.add_row(tool.name, f"{tool.method.upper()} {tool.path}", tool.description)
+            table.add_row(tool.name, self._operation(tool), tool.description)
 
         Console(width=TOOLS_TABLE_WIDTH).print(table)
+
+    def _operation(self, tool: BaseTool) -> str:
+        """
+        Say what a tool calls.
+
+        :param tool: The tool.
+        :returns: The method and path of an API tool, or the tools that a multi-step tool runs.
+        """
+        if isinstance(tool, MultiStepTool):
+            return " → ".join(step.tool for step in tool.steps)
+
+        return f"{tool.method.upper()} {tool.path}"
 
     def _parse_arguments(self, text: str) -> dict[str, Any]:
         """

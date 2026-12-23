@@ -1,6 +1,5 @@
 import json
 from pathlib import Path
-from typing import Any
 
 import httpx
 import pytest
@@ -8,6 +7,7 @@ import pytest
 from auto_mcp.descriptions.enrich.arguments import ArgumentSets
 from auto_mcp.descriptions.enrich.service import EnrichService
 from auto_mcp.openapi.tools import Tool
+from auto_mcp.tools_file.file import ToolsFile
 from tests.unit.enrich_helpers import NO_PARAMETERS, make_api_client, make_llm, make_tool, submission
 from tests.unit.fakes import FakeModel
 
@@ -26,7 +26,7 @@ async def enrich(
 
     :param model: The fake model.
     :param tools: The tools to describe.
-    :param out: The descriptions file.
+    :param out: The tools file.
     :param allow_methods: Methods, besides ``get``, whose tools may be called.
     :param skip_tools: Tools that must not be called.
     :param refresh: Discard what the file already has.
@@ -34,17 +34,33 @@ async def enrich(
     """
     service = EnrichService(make_llm(model), make_api_client(), samples_file)
 
-    await service.enrich_all(tools, out, 3, allow_methods or set(), skip_tools or set(), refresh)
+    await service.enrich_all(tools, ToolsFile(out), 3, allow_methods or set(), skip_tools or set(), refresh)
 
 
-def written(path: Path) -> dict[str, Any]:
+def written(path: Path) -> dict[str, str]:
     """
-    Read the tools mapping of a descriptions file.
+    Read the generated descriptions of a tools file.
 
-    :param path: The descriptions file.
-    :returns: Its ``tools`` mapping.
+    :param path: The tools file.
+    :returns: Tool name -> description, for the tools marked as described.
     """
-    return json.loads(path.read_text(encoding="utf-8"))["tools"]
+    tools = json.loads(path.read_text(encoding="utf-8"))["tools"]
+
+    return {tool["name"]: tool["description"] for tool in tools if tool.get("described")}
+
+
+def by_hand(name: str) -> Tool:
+    """
+    Build a tool that already has a description of its own.
+
+    :param name: The tool name.
+    :returns: The tool, marked as described.
+    """
+    tool = make_tool(name, "post", schema=NO_PARAMETERS)
+    tool.description = "by hand"
+    tool.described = True
+
+    return tool
 
 
 async def test_get_tools_are_called_others_are_not(tmp_path: Path, mock_api: list[httpx.Request]) -> None:
@@ -56,7 +72,7 @@ async def test_get_tools_are_called_others_are_not(tmp_path: Path, mock_api: lis
 
     assert [str(request.url) for request in mock_api] == ["http://api.test/a"]
     assert "HTTP 200" in model.prompt(0) and "not called" in model.prompt(1)
-    assert written(tmp_path / "o.json")["a"]["description"] == "a"
+    assert written(tmp_path / "o.json")["a"] == "a"
 
 
 async def test_allow_method_enables_calls(tmp_path: Path, mock_api: list[httpx.Request]) -> None:
@@ -108,25 +124,23 @@ def test_samples_file_of_the_wrong_shape_stops_the_run(tmp_path: Path) -> None:
         EnrichService(make_llm(FakeModel([])), make_api_client(), samples)
 
 
-async def test_existing_entries_are_kept_unless_refresh(tmp_path: Path) -> None:
-    """Tools already in the file are not described again and keep hand edits."""
+async def test_described_tools_are_kept_unless_refresh(tmp_path: Path) -> None:
+    """Tools already described are not described again and keep hand edits."""
     out = tmp_path / "o.json"
-    out.write_text(json.dumps({"tools": {"a": {"description": "by hand"}}}), encoding="utf-8")
     model = FakeModel([submission("new b")])
 
-    await enrich(model, [make_tool("a", "post", schema=NO_PARAMETERS), make_tool("b", "post", schema=NO_PARAMETERS)], out)
+    await enrich(model, [by_hand("a"), make_tool("b", "post", schema=NO_PARAMETERS)], out)
 
-    assert written(out) == {"a": {"description": "by hand"}, "b": {"description": "new b", "parameters": {"petId": "Pet id"}}}
+    assert written(out) == {"a": "by hand", "b": "new b"}
 
 
 async def test_refresh_regenerates_everything(tmp_path: Path) -> None:
     """``--refresh`` describes every tool again and discards hand edits."""
     out = tmp_path / "o.json"
-    out.write_text(json.dumps({"tools": {"a": {"description": "by hand"}}}), encoding="utf-8")
 
-    await enrich(FakeModel([submission("new a")]), [make_tool("a", "post", schema=NO_PARAMETERS)], out, refresh=True)
+    await enrich(FakeModel([submission("new a")]), [by_hand("a")], out, refresh=True)
 
-    assert written(out)["a"]["description"] == "new a"
+    assert written(out)["a"] == "new a"
 
 
 async def test_earlier_results_are_on_disk_when_a_later_tool_raises(tmp_path: Path) -> None:

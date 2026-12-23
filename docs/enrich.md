@@ -1,6 +1,6 @@
 # Генерація описів тулів за допомогою LLM
 
-Команда `automcp llm-context run` пише кращі описи тулів і їхніх параметрів у файл `descriptions`.
+Команда `automcp generate descriptions` пише кращі описи тулів і їхніх параметрів прямо в тули файлу `tools_file`.
 Модель бачить не тільки специфікацію, а й справжні відповіді API, тому описи виходять точнішими.
 
 ## Проблема
@@ -30,7 +30,7 @@
 4. **Опис** (`DescriptionWriter`): один запит зі структурною відповіддю `Submission`: «ось тул і результати
    викликів, напиши опис і описи параметрів».
 
-`EnrichService` керує порядком, зберігає файл після кожного тулу і пропускає тули, вже описані у файлі
+`EnrichService` керує порядком, зберігає файл після кожного тулу і пропускає тули з позначкою `"described": true`
 (без `--refresh`).
 
 ## Безпека викликів
@@ -43,7 +43,7 @@
 | Клас | Файл | Відповідальність |
 | --- | --- | --- |
 | `LLMService` | `auto_mcp/llm/service.py` | Чат-модель, спільна для всіх LLM-фіч |
-| `EnrichService` | `auto_mcp/descriptions/enrich/service.py` | Порядок тулів, спостереження, файл описів |
+| `EnrichService` | `auto_mcp/descriptions/enrich/service.py` | Порядок тулів, спостереження, збереження описів |
 | `ArgumentPlanner` | `auto_mcp/descriptions/enrich/arguments.py` | Вибір аргументів для викликів |
 | `ApiProbe` | `auto_mcp/descriptions/enrich/probe.py` | Виклики API і текст їхніх результатів |
 | `DescriptionWriter` | `auto_mcp/descriptions/enrich/writer.py` | Запит опису в моделі |

@@ -135,6 +135,7 @@ class OpenAPILoader:
             path=url,
             param_locations=locations,
             body_content_type=body_content_type,
+            response_schema=self._pick_response_schema(operation.get("responses", {})),
         )
 
     def _build_input_schema(self, operation: dict[str, Any]) -> dict[str, Any]:
@@ -171,3 +172,21 @@ class OpenAPILoader:
                 return content_type, content[content_type].get("schema")
 
         return JSON_CONTENT_TYPE, None
+
+    def _pick_response_schema(self, responses: dict[str, Any]) -> dict[str, Any] | None:
+        """
+        Choose the schema of a successful answer.
+
+        :param responses: The resolved ``responses`` object of an operation.
+        :returns: The JSON schema of the first ``2xx`` response that has one, else of ``default``;
+            ``None`` if the spec does not describe a JSON answer.
+        """
+        success = [status for status in responses if str(status).startswith("2")]
+        candidates = [*success, "default"]
+
+        for status in candidates:
+            schema = responses.get(status, {}).get("content", {}).get(JSON_CONTENT_TYPE, {}).get("schema")
+            if isinstance(schema, dict):
+                return schema
+
+        return None

@@ -1,7 +1,7 @@
 import typer
 
 from auto_mcp.cli.commands import ServerCommands
-from auto_mcp.cli.llm_context import LLMContextCommands
+from auto_mcp.cli.generate import GenerateCommands
 from auto_mcp.cli.server_interface import Server
 from auto_mcp.constants import SERVER_APP_HELP
 
@@ -25,7 +25,7 @@ class ServerCommandLine:
         app.callback()(self._default)
 
         ServerCommands(self._server).register(app)
-        LLMContextCommands(self._server).register(app)
+        GenerateCommands(self._server).register(app)
 
         return app
 

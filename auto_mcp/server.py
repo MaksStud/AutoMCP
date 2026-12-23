@@ -15,21 +15,26 @@ from auto_mcp.constants import (
     DEFAULT_HOST,
     DEFAULT_LLM_MODEL,
     DEFAULT_PORT,
-    DESCRIPTIONS_FILE_MISSING,
     PARSE_ERROR,
     PARSE_ERROR_MESSAGE,
     SERVER_NAME,
+    TOOLS_FILE_NOT_SET,
 )
+from auto_mcp.descriptions.carrier import DescriptionCarrier
 from auto_mcp.descriptions.enrich.service import EnrichService
-from auto_mcp.descriptions.overrides import DescriptionOverrides, OverridesError
 from auto_mcp.llm.service import LLMService
+from auto_mcp.multi_step.service import MultiStepService
+from auto_mcp.multi_step.tool import MultiStepTool
+from auto_mcp.multi_step.validator import RecipeValidator
 from auto_mcp.openapi.api_client import ApiClient
 from auto_mcp.openapi.loader import OpenAPILoader
-from auto_mcp.openapi.tools import Tool, ToolRegistry
+from auto_mcp.openapi.tools import BaseTool, Tool, ToolRegistry
 from auto_mcp.protocol.context import ServerContext
 from auto_mcp.protocol.errors import JsonRpcError
 from auto_mcp.protocol.registry import Registry
 from auto_mcp.protocol.steps import STEPS
+from auto_mcp.tools_file.diff import ToolsDiff
+from auto_mcp.tools_file.file import ToolsFile, ToolsFileError
 from auto_mcp.transport.stdio import StdioTransport
 from auto_mcp.transport.streamable_http import StreamableHttp
 
@@ -49,7 +54,7 @@ class AutoMCP(Server):
         headers: dict[str, str] | None = None,
         allow_remote_refs: bool = False,
         name: str = SERVER_NAME,
-        descriptions: str | None = None,
+        tools_file: str | None = None,
         llm: LLMService | None = None,
     ) -> None:
         """
@@ -61,7 +66,8 @@ class AutoMCP(Server):
         :param headers: Headers sent with every API request, e.g. for authorization.
         :param allow_remote_refs: Whether ``$ref`` in the OpenAPI file may be fetched over HTTP(S).
         :param name: Server name reported to the client in ``initialize``.
-        :param descriptions: Path to the file with improved tool descriptions: applied on start, written by ``enrich``.
+        :param tools_file: Path to the file written by ``automcp generate``. The tools are served from it, not from
+            ``openapi_file``; ``None`` to build them from ``openapi_file`` on every start.
         :param llm: The chat model of the LLM features; ``None`` for ``DEFAULT_LLM_MODEL``.
         """
         self.name = name
@@ -70,10 +76,9 @@ class AutoMCP(Server):
         self._host = host
         self._port = port
         self._allow_remote_refs = allow_remote_refs
-        self._descriptions = Path(descriptions) if descriptions is not None else None
+        self._tools_file = ToolsFile(Path(tools_file)) if tools_file is not None else None
         self._llm = llm if llm is not None else LLMService(DEFAULT_LLM_MODEL)
         self._registry = Registry(STEPS)
-        self._overrides = DescriptionOverrides()
         api_client = ApiClient()
         api_client.base_url = base_url
         api_client.headers = headers if headers is not None else {}
@@ -96,7 +101,7 @@ class AutoMCP(Server):
 
     def serve(self, is_server: bool | None = None, host: str | None = None, port: int | None = None) -> None:
         """
-        Register the tools from the OpenAPI file and start serving requests.
+        Register the tools and start serving requests.
 
         :param is_server: ``True`` for HTTP, ``False`` for stdio; ``None`` keeps the constructor's choice.
         :param host: HTTP host; ``None`` keeps the constructor's value.
@@ -108,7 +113,7 @@ class AutoMCP(Server):
 
         self._load_tools()
         tools_count = len(self._context.tools.list_tools())
-        logger.info("Loaded %s tools from %s", tools_count, self._openapi_file)
+        logger.info("Loaded %s tools", tools_count)
         logger.info("Calling API at %s", self._context.api_client.base_url)
 
         if self._is_server:
@@ -116,11 +121,11 @@ class AutoMCP(Server):
         else:
             self._run_stdio()
 
-    def list_tools(self) -> list[Tool]:
+    def list_tools(self) -> list[BaseTool]:
         """
         Load the tools as the agent will see them.
 
-        :returns: The tools with the description overrides applied.
+        :returns: The tools.
         """
         self._load_tools()
 
@@ -154,59 +159,157 @@ class AutoMCP(Server):
 
     def check(self) -> list[str]:
         """
-        Check that the spec loads and that the descriptions file matches its tools.
+        Check that the spec loads and that the tools file is usable and up to date with it.
 
         :returns: One message per problem; empty if everything is fine.
         """
         try:
-            OpenAPILoader(self._context.tools, self._allow_remote_refs).load(self._openapi_file)
+            current = self._tools_of_spec()
         except Exception as error:  # report any failure to load the spec instead of a traceback
             return [f"Cannot load {self._openapi_file}: {error}"]
 
-        if self._descriptions is None or not self._descriptions.exists():
+        if self._tools_file is None:
             return []
 
         try:
-            overrides = self._overrides.load(self._descriptions)
-        except OverridesError as error:
+            saved = self._tools_file.read_tools()
+            recipes = self._tools_file.read_recipes()
+        except ToolsFileError as error:
             return [str(error)]
 
-        return self._overrides.apply(self._context.tools, overrides)
+        _, recipe_problems = RecipeValidator(saved).validate_all(recipes)
+
+        return [*ToolsDiff().compare(saved, current), *recipe_problems]
+
+    def generate_tools(self) -> int:
+        """
+        Build the tools from the OpenAPI file and save them, keeping the descriptions of described tools.
+
+        :returns: How many tools were saved.
+        :raises SystemExit: if there is no ``tools_file`` or it is unusable.
+        """
+        file = self._required_tools_file()
+        tools = self._tools_of_spec()
+
+        try:
+            saved = file.read_tools() if file.has_tools() else []
+            DescriptionCarrier().carry(saved, tools)
+            file.write_tools(tools)
+        except ToolsFileError as error:
+            sys.exit(str(error))
+        self._multi_step_tools(tools)
+
+        return len(tools)
 
     def enrich(
         self, model: str | None, max_calls: int, allow_methods: set[str], skip_tools: set[str], refresh: bool, samples: Path | None
     ) -> None:
         """
-        Let an LLM write better descriptions for the tools into the ``descriptions`` file.
+        Let an LLM write better descriptions for the tools of the tools file.
 
         :param model: LangChain model as ``provider:model``; ``None`` for the ``llm`` given to ``AutoMCP``.
         :param max_calls: API calls the model may make per tool.
         :param allow_methods: Lower-case methods, besides ``get``, whose tools the model may call.
         :param skip_tools: Names of tools the model must not call.
-        :param refresh: Regenerate every tool and discard what the file already has.
+        :param refresh: Describe every tool again, not only those without descriptions of their own.
         :param samples: JSON file with argument sets to try per tool; ``None`` for none.
+        :raises SystemExit: if there is no ``tools_file`` or it is unusable.
         """
-        if self._descriptions is None:
-            sys.exit(DESCRIPTIONS_FILE_MISSING)
-
-        OpenAPILoader(self._context.tools, self._allow_remote_refs).load(self._openapi_file)
-        tools = self._context.tools.list_tools()
+        file = self._required_tools_file()
+        tools = self._api_tools()
 
         llm = LLMService(model) if model else self._llm
         enrich_service = EnrichService(llm, self._context.api_client, samples)
-        enrich_service.run(tools, self._descriptions, max_calls, allow_methods, skip_tools, refresh)
+        try:
+            enrich_service.run(tools, file, max_calls, allow_methods, skip_tools, refresh)
+        except ToolsFileError as error:
+            sys.exit(str(error))
+
+    def generate_multi_step_tools(
+        self, model: str | None, allow_methods: set[str], skip_tools: set[str], refresh: bool, max_tools: int, tasks: list[str]
+    ) -> int:
+        """
+        Let an LLM combine the tools of the tools file into multi-step ones and save them there.
+
+        :param model: LangChain model as ``provider:model``; ``None`` for the ``llm`` given to ``AutoMCP``.
+        :param allow_methods: Lower-case methods, besides ``get``, whose tools may be used in steps.
+        :param skip_tools: Names of tools that must not be used.
+        :param refresh: Replace the saved multi-step tools instead of adding to them.
+        :param max_tools: How many new tools to save at most when there are no tasks.
+        :param tasks: What the new tools must do, one tool per task; empty to let the model offer tools itself.
+        :returns: How many tools were saved.
+        :raises SystemExit: if there is no ``tools_file``, it is unusable, or the model gave nothing usable.
+        """
+        file = self._required_tools_file()
+        tools = self._api_tools()
+        llm = LLMService(model) if model else self._llm
+
+        try:
+            return MultiStepService(llm, file).run(tools, allow_methods, skip_tools, refresh, max_tools, tasks)
+        except ToolsFileError as error:
+            sys.exit(str(error))
+
+    def _required_tools_file(self) -> ToolsFile:
+        """
+        Give the tools file to a command that writes it.
+
+        :returns: The file.
+        :raises SystemExit: if ``AutoMCP`` was created without one.
+        """
+        if self._tools_file is None:
+            sys.exit(TOOLS_FILE_NOT_SET)
+
+        return self._tools_file
+
+    def _tools_of_spec(self) -> list[Tool]:
+        """
+        Build the tools from the OpenAPI file.
+
+        :returns: The tools, not registered in this server.
+        """
+        registry = ToolRegistry()
+        OpenAPILoader(registry, self._allow_remote_refs).load(self._openapi_file)
+
+        return registry.api_tools()
+
+    def _api_tools(self) -> list[Tool]:
+        """
+        Read the tools from the tools file, or build them from the OpenAPI file if there is none.
+
+        :returns: The tools, not registered in this server.
+        :raises SystemExit: if the tools file is unusable.
+        """
+        if self._tools_file is None:
+            return self._tools_of_spec()
+
+        try:
+            return self._tools_file.read_tools()
+        except ToolsFileError as error:
+            sys.exit(str(error))
 
     def _load_tools(self) -> None:
-        """Register the tools from the OpenAPI file and apply the description overrides, if any."""
-        OpenAPILoader(self._context.tools, self._allow_remote_refs).load(self._openapi_file)
-        if self._descriptions is None:
-            return
-        if not self._descriptions.exists():
-            logger.warning("%s does not exist yet: run `automcp llm-context run` to generate it", self._descriptions)
-            return
+        """Register the tools this server offers: the API tools, then the multi-step ones."""
+        api_tools = self._api_tools()
+        tools = [*api_tools, *self._multi_step_tools(api_tools)]
 
-        overrides = self._overrides.load(self._descriptions)
-        self._overrides.apply(self._context.tools, overrides)
+        for tool in tools:
+            self._context.tools.register(tool)
+
+    def _multi_step_tools(self, api_tools: list[Tool]) -> list[MultiStepTool]:
+        """
+        Read the multi-step tools and warn about the ones that cannot run.
+
+        :param api_tools: The tools the steps may use.
+        :returns: The tools that can run; none without a tools file.
+        """
+        if self._tools_file is None:
+            return []
+
+        tools, problems = RecipeValidator(api_tools).validate_all(self._tools_file.read_recipes())
+        for problem in problems:
+            logger.warning(problem)
+
+        return tools
 
     async def _process(self, raw_message: str) -> dict[str, Any] | None:
         """
