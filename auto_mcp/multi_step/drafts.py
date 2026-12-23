@@ -10,6 +10,8 @@ from auto_mcp.constants import (
     DRAFT_OUTPUT_HELP,
     DRAFT_UNKNOWN_INPUT,
     DRAFT_VALUE_HELP,
+    TASK_NEEDS_HELP,
+    TASK_REASON_HELP,
 )
 from auto_mcp.openapi.tools import Tool
 
@@ -56,9 +58,17 @@ class RecipeDraft(BaseModel):
 
 
 class RecipeDrafts(BaseModel):
-    """The answer of the model."""
+    """The answer of the model when it offers tools itself."""
 
     tools: list[RecipeDraft]
+
+
+class TaskAnswer(BaseModel):
+    """The answer of the model to one task of the user."""
+
+    tool: RecipeDraft | None = None
+    reason: str = Field(default="", description=TASK_REASON_HELP)
+    needs: list[str] = Field(default_factory=list, description=TASK_NEEDS_HELP)
 
 
 class RecipeAssembler:

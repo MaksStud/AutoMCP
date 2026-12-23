@@ -141,7 +141,15 @@ calls it. You can also write or edit recipes by hand:
 - The first failed step stops the run; the agent gets the reason and the finished steps. Nothing is undone.
 - A recipe that cannot run is skipped with a warning; `automcp check` lists the reasons.
 
-Options: `--model`, `--skip-tool NAME`, `--refresh`, `--max-tools N`, and `--allow-method post` to let the model use tools that
+Say what you need with `--task`; the model then makes one tool per task and nothing else, or explains why it cannot:
+
+```bash
+automcp generate multi-step-tools --task "Show an order together with its pet" --task "Find the first available pet"
+```
+
+Without `--task` the model offers up to `--max-tools` combinations itself.
+
+Options: `--task TEXT`, `--model`, `--skip-tool NAME`, `--refresh`, `--max-tools N`, and `--allow-method post` to let the model use tools that
 change data; by default it only sees `get` tools.
 
 ## Testing

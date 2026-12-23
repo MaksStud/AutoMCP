@@ -7,7 +7,7 @@ import pytest
 from typer.testing import CliRunner, Result
 
 from auto_mcp import AutoMCP, LLMService
-from auto_mcp.multi_step.drafts import RecipeAssembler, RecipeDraft, RecipeDrafts
+from auto_mcp.multi_step.drafts import RecipeAssembler, RecipeDraft, RecipeDrafts, TaskAnswer
 from auto_mcp.openapi.tools import Tool
 from auto_mcp.tools_file.file import ToolsFile
 from tests.unit.fakes import FakeModel
@@ -212,4 +212,77 @@ def test_wrong_setups_stop_before_the_model_is_asked(tmp_path: Path) -> None:
     assert [result.exit_code for result in (unknown, nothing, not_generated, not_set)] == [1, 1, 1, 1]
     assert "nope" in unknown.output and "--allow-method" in nothing.output
     assert "automcp generate tools" in not_generated.output and "tools_file=" in not_set.output
+    assert model.calls == []
+
+
+def test_each_task_gives_one_tool(tmp_path: Path) -> None:
+    """Every ``--task`` is asked for on its own; a later one sees the names already used."""
+    model = FakeModel([TaskAnswer(tool=draft("a")), TaskAnswer(tool=draft("b"))])
+
+    result = generate(tmp_path, model, "--task", "Show an order", "--task", "Show a pet", "--max-tools", "1")
+
+    assert result.exit_code == 0, result.output
+    assert [entry["name"] for entry in saved(tmp_path)] == ["a", "b"]
+    assert "Show an order" in model.prompt(0) and "Show a pet" not in model.prompt(0)
+    assert "Show a pet" in model.prompt(1) and "already exist, do not repeat them: a" in model.prompt(1)
+
+
+def test_task_adds_to_the_saved_tools(tmp_path: Path) -> None:
+    """Without ``--refresh`` the tools that are there stay."""
+    generate(tmp_path, FakeModel([TaskAnswer(tool=draft("new"))]), "--task", "Show an order", recipes=[RECIPE])
+
+    assert [entry["name"] for entry in saved(tmp_path)] == ["getOrderWithPet", "new"]
+
+
+def test_impossible_task_is_reported_and_the_others_saved(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    """The reason of the model is shown, and nothing is made up instead."""
+    model = FakeModel([TaskAnswer(reason="there is no invoice tool"), TaskAnswer(tool=draft())])
+
+    with caplog.at_level(logging.WARNING, logger="auto_mcp"):
+        result = generate(tmp_path, model, "--task", "Send an invoice", "--task", "Show an order")
+
+    assert result.exit_code == 0, result.output
+    assert saved(tmp_path) == [RECIPE]
+    assert "Send an invoice" in caplog.text and "there is no invoice tool" in caplog.text
+
+
+@pytest.mark.parametrize("answer", [None, TaskAnswer(), TaskAnswer(tool=draft(output=[{"name": "x", "value": "$nope"}]))])
+def test_task_without_a_usable_tool_fails_and_keeps_the_file(tmp_path: Path, caplog: pytest.LogCaptureFixture, answer: TaskAnswer | None) -> None:
+    """No answer, an empty one or a recipe that cannot run leave the file as it was."""
+    with caplog.at_level(logging.WARNING, logger="auto_mcp"):
+        result = generate(tmp_path, FakeModel([answer]), "--task", "Show an order", "--refresh", recipes=[RECIPE])
+
+    assert result.exit_code == 1
+    assert saved(tmp_path) == [RECIPE]
+    assert "Show an order" in caplog.text
+
+
+def test_task_that_needs_a_hidden_tool_names_the_option(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    """The model may say that it needs a tool it must not use; the user learns which option allows it."""
+    model = FakeModel([TaskAnswer(reason="an order must be placed", needs=["placeOrder", "madeUp"])])
+
+    with caplog.at_level(logging.WARNING, logger="auto_mcp"):
+        generate(tmp_path, model, "--task", "Order a pet", "--skip-tool", "deletePet")
+
+    assert "placeOrder (POST)" in model.prompt() and "deletePet" not in model.prompt()
+    assert "--allow-method post" in caplog.text and "madeUp" not in caplog.text
+
+
+def test_task_cannot_use_a_hidden_tool(tmp_path: Path) -> None:
+    """Knowing the name of a hidden tool does not let the model use it."""
+    steps = [
+        {"id": "o", "tool": "getOrder", "arguments": [{"path": "orderId", "value": "$input.orderId"}]},
+        {"id": "d", "tool": "deletePet", "arguments": [{"path": "petId", "value": "$o.petId"}]},
+    ]
+
+    result = generate(tmp_path, FakeModel([TaskAnswer(tool=draft(steps=steps, output=[]))]), "--task", "Delete the pet of an order")
+
+    assert result.exit_code == 1 and saved(tmp_path) == []
+
+
+def test_blank_task_is_refused(tmp_path: Path) -> None:
+    """An empty ``--task`` is a mistake, not a request to guess."""
+    model = FakeModel([])
+
+    assert generate(tmp_path, model, "--task", "  ").exit_code == 1
     assert model.calls == []

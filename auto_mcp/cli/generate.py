@@ -18,6 +18,7 @@ from auto_mcp.constants import (
     REFRESH_OPTION_HELP,
     SAMPLES_OPTION_HELP,
     SKIP_TOOL_OPTION_HELP,
+    TASK_OPTION_HELP,
     TOOLS_GENERATED,
 )
 
@@ -67,6 +68,7 @@ class GenerateCommands:
 
     def multi_step_tools(
         self,
+        task: Annotated[list[str] | None, typer.Option(help=TASK_OPTION_HELP)] = None,
         model: Annotated[str | None, typer.Option(help=MODEL_OPTION_HELP)] = None,
         allow_method: Annotated[list[str] | None, typer.Option(help=MULTI_STEP_ALLOW_METHOD_HELP)] = None,
         skip_tool: Annotated[list[str] | None, typer.Option(help=MULTI_STEP_SKIP_TOOL_HELP)] = None,
@@ -76,6 +78,6 @@ class GenerateCommands:
         """Let an LLM combine the tools into multi-step ones and save them in ``tools_file``."""
         allow_methods = {method.lower() for method in allow_method or []}
         skip_tools = set(skip_tool or [])
-        count = self._server.generate_multi_step_tools(model, allow_methods, skip_tools, refresh, max_tools)
+        count = self._server.generate_multi_step_tools(model, allow_methods, skip_tools, refresh, max_tools, task or [])
 
         typer.echo(MULTI_STEP_TOOLS_GENERATED.format(count=count))

@@ -42,7 +42,9 @@ class Server(ABC):
         """
 
     @abstractmethod
-    def generate_multi_step_tools(self, model: str | None, allow_methods: set[str], skip_tools: set[str], refresh: bool, max_tools: int) -> int:
+    def generate_multi_step_tools(
+        self, model: str | None, allow_methods: set[str], skip_tools: set[str], refresh: bool, max_tools: int, tasks: list[str]
+    ) -> int:
         """
         Generate multi-step tools with an LLM and save them in the tools file.
 
@@ -50,7 +52,8 @@ class Server(ABC):
         :param allow_methods: Lower-case methods, besides ``get``, whose tools may be used in steps.
         :param skip_tools: Names of tools that must not be used.
         :param refresh: Replace the saved multi-step tools instead of adding to them.
-        :param max_tools: How many new tools to save at most.
+        :param max_tools: How many new tools to save at most when there are no tasks.
+        :param tasks: What the new tools must do, one tool per task; empty to let the model offer tools itself.
         :returns: How many tools were saved.
         """
 

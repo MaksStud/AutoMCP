@@ -122,7 +122,7 @@
 ## Генерація `multi_step_tools`
 
 ```
-automcp generate multi-step-tools [--model provider:model] [--allow-method post] [--skip-tool NAME] [--refresh] [--max-tools 5]
+automcp generate multi-step-tools [--task "..."] [--model provider:model] [--allow-method post] [--skip-tool NAME] [--refresh] [--max-tools 5]
 ```
 
 1. Завантажуються `tools` з файлу разом з описами.
@@ -136,6 +136,13 @@ automcp generate multi-step-tools [--model provider:model] [--allow-method post]
 але лише якщо модель дала хоча б один валідний рецепт **(пропозиція)**. `--max-tools` обмежує кількість нових рецептів.
 
 Без `tools_file` або без ключа `tools` у файлі команда завершується з поясненням.
+
+### Задачі користувача
+
+`--task` описує своїми словами, що має робити новий тул; опцію можна повторювати. На кожну задачу йде окремий запит,
+і модель робить рівно один тул. Якщо задачу виконати не можна, рецепт не вигадується: команда показує причину, а коли
+бракує тула з іншим методом, то й потрібний `--allow-method`. Решта задач зберігається. `--max-tools` із `--task` не діє.
+Без `--task` модель пропонує тули сама.
 
 ### Формат відповіді моделі (пропозиція)
 

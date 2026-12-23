@@ -159,6 +159,21 @@ MULTI_STEP_INSTRUCTIONS: str = (
     "an input that fills a required argument must be required. Step ids have only letters, digits and _."
 )
 MULTI_STEP_REQUEST: str = "Offer at most {count} new tools.\n\nThe tools you may use:\n\n{tools}\n\nMulti-step tools that already exist, do not repeat them: {names}"
+TASK_REQUEST: str = (
+    "Make exactly one new tool that does this task, and nothing else:\n{task}\n\n"
+    "If the given tools cannot do it, leave tool empty and say why in reason; do not offer something else.\n\n"
+    "The tools you may use:\n\n{tools}\n\n"
+    "Tools you must not use; if the task needs one of them, leave tool empty and name it in needs:\n{hidden}\n\n"
+    "Multi-step tools that already exist, do not repeat them: {names}"
+)
+HIDDEN_TOOL_BRIEF: str = "{name} ({method}): {description}"
+TASK_FAILED: str = "No tool for the task '{task}': {reason}"
+TASK_NO_ANSWER: str = "the model gave no usable answer"
+TASK_NEEDS_METHOD: str = "it needs {names}; allow it with {options}"
+BLANK_TASK: str = "--task must not be empty."
+TASK_NEEDS_HELP: str = "Names of the tools you must not use but the task needs."
+TASK_REASON_HELP: str = "Why the task cannot be done; empty if there is a tool."
+TASK_OPTION_HELP: str = "What a new tool must do, in your words; one tool is made per task; repeatable. Without it the model offers tools itself."
 MULTI_STEP_TOOL_BRIEF: str = (
     "Tool: {name}\nOperation: {method} {path}\nDescription: {description}\nInput schema: {schema}\nResponse schema: {response}"
 )
@@ -175,4 +190,4 @@ NO_MULTI_STEP_TOOLS: str = "The model gave no usable multi-step tools; the tools
 MULTI_STEP_TOOLS_GENERATED: str = "Generated {count} multi-step tools."
 MULTI_STEP_ALLOW_METHOD_HELP: str = "Also use tools of this method (besides get) in steps; repeatable."
 MULTI_STEP_SKIP_TOOL_HELP: str = "Never use this tool in steps; repeatable."
-MAX_TOOLS_OPTION_HELP: str = "How many new multi-step tools to save at most."
+MAX_TOOLS_OPTION_HELP: str = "How many new multi-step tools to save at most; not used with --task."
