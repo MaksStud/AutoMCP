@@ -144,3 +144,50 @@ def test_unsupported_body_is_left_out(write_json: WriteJson) -> None:
     spec = {"paths": {"/a": {"post": {"operationId": "op", "requestBody": {"content": content}}}}}
 
     assert "body" not in load(write_json("spec.json", spec))["op"].input_schema["properties"]
+
+
+def json_response(schema: dict[str, Any]) -> dict[str, Any]:
+    """
+    Build an OpenAPI response with a JSON body.
+
+    :param schema: The schema of the body.
+    :returns: The response object.
+    """
+    return {"content": {"application/json": {"schema": schema}}}
+
+
+@pytest.mark.parametrize(
+    ("responses", "expected"),
+    [
+        ({"200": json_response({"$ref": "#/components/schemas/Pet"})}, OBJECT),
+        ({"404": json_response({"type": "string"}), "201": json_response(OBJECT)}, OBJECT),
+        ({"2XX": json_response(OBJECT)}, OBJECT),
+        ({"default": json_response(OBJECT)}, OBJECT),
+        ({"200": {"content": {"application/xml": {"schema": OBJECT}}}}, None),
+        (None, None),
+    ],
+)
+def test_response_schema_comes_from_the_success_response(
+    write_json: WriteJson, responses: dict[str, Any] | None, expected: dict[str, Any] | None
+) -> None:
+    """The first JSON ``2xx`` response describes the answer, then ``default``; otherwise it is unknown."""
+    operation = {"operationId": "op"} if responses is None else {"operationId": "op", "responses": responses}
+    spec = {"paths": {"/a": {"get": operation}}, "components": {"schemas": {"Pet": OBJECT}}}
+
+    assert load(write_json("spec.json", spec))["op"].response_schema == expected
+
+
+def test_client_does_not_see_internal_fields(write_json: WriteJson) -> None:
+    """Only the MCP fields of a tool are shown in ``tools/list``."""
+    spec = {"paths": {"/a": {"get": {"operationId": "op", "responses": {"200": json_response(OBJECT)}}}}}
+
+    tool = load(write_json("spec.json", spec))["op"]
+
+    assert set(tool.model_dump(by_alias=True)) == {"name", "description", "inputSchema"}
+
+
+def test_boolean_response_schema_is_unknown(write_json: WriteJson) -> None:
+    """``"schema": true`` is valid in OpenAPI 3.1 and tells nothing about the answer."""
+    spec = {"paths": {"/a": {"get": {"operationId": "op", "responses": {"200": {"content": {"application/json": {"schema": True}}}}}}}}
+
+    assert load(write_json("spec.json", spec))["op"].response_schema is None

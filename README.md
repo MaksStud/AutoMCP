@@ -44,6 +44,8 @@ mcp.run()
 | `base_url` | Base URL of the API the tools call |
 | `host`, `port` | HTTP server address |
 | `headers` | Headers sent with every API request |
+| `tools_file` | File with the generated tools; see [Tools file](#tools-file) |
+| `llm` | Chat model of the `generate` commands |
 
 Run the example: `python main.py`.
 
@@ -69,48 +71,86 @@ Run from the folder of `main.py` (`automcp` runs it, like Django's `manage.py`):
 | `automcp` / `automcp serve` | Start the server (`--http/--stdio`, `--host`, `--port` override `AutoMCP`) |
 | `automcp tools` | List tools with the descriptions the agent sees |
 | `automcp call getPetById '{"petId": 1}'` | Call one tool and print the result |
-| `automcp check` | Check the spec and the descriptions file |
-| `automcp llm-context run` | Generate better descriptions with an LLM |
+| `automcp check` | Check the spec and the tools file |
+| `automcp generate tools` | Build `tools_file` from the OpenAPI file |
+| `automcp generate descriptions` | Improve the descriptions in `tools_file` with an LLM |
+| `automcp generate multi-step-tools` | Combine tools into multi-step ones with an LLM |
 
 Every command has `--help`.
 
-## Improved descriptions
+## Tools file
 
-`AutoMCP(..., descriptions="overrides.json")` replaces tool and parameter descriptions with the ones from a file:
-
-```json
-{"tools": {"getPetById": {"description": "Fetch one pet by id.", "parameters": {"petId": "Numeric pet id", "body.name": "Nested fields use dots"}}}}
-```
-
-Generate the file with an LLM (any provider supported by LangChain). Set `descriptions` and `llm` in `main.py`:
+With `tools_file` the server takes its tools only from that file, so a changed spec or remote `$ref` cannot silently
+change what the agent sees. Three commands write it; keep it in git to review the changes.
 
 ```python
 from auto_mcp import AutoMCP, LLMService
 
 AutoMCP(is_server=False, openapi_file="petstore.json", base_url="https://petstore3.swagger.io/api/v3",
-        descriptions="overrides.json", llm=LLMService("google_genai:gemini-3.5-flash-lite"))
+        tools_file="tools.json", llm=LLMService("google_genai:gemini-3.5-flash-lite")).run()
 ```
-
-then, from the folder of `main.py`:
 
 ```bash
+automcp generate tools                  # from the OpenAPI file, no LLM
 pip install langchain-google-genai      # the package of your provider
 export GOOGLE_API_KEY=...
-automcp llm-context run
+automcp generate descriptions           # better descriptions, written into the tools
+automcp generate multi-step-tools       # tools that combine several API calls
 ```
 
-`automcp` runs `./main.py`, so everything comes from your `AutoMCP(...)`: spec, `base_url`, headers, the output file. Options:
-`--model provider:model`, `--skip-tool NAME`, `--allow-method post`, `--refresh`, `--max-calls N`, `--samples FILE`.
+```json
+{"tools": [], "multi_step_tools": []}
+```
+
+The server does not start until `tools` is generated. `automcp check` shows how the file differs from the spec. Without
+`tools_file` the tools are built from the spec on every start, without improved descriptions and multi-step tools.
+
+### Descriptions
+
+`generate descriptions` marks a tool with `"described": true`; `generate tools` then keeps its texts and updates the rest.
+Set the mark yourself if you edit a description by hand. Options: `--model provider:model`, `--skip-tool NAME`,
+`--allow-method post`, `--refresh`, `--max-calls N`, `--samples FILE`.
 
 Each `get` tool is tried against the real API (up to `--max-calls` times) before it is described. Arguments come from
 `--samples` (`{"getPetById": [{"petId": 10}]}`), then from `example`/`default`/`enum` in the spec, and only then from the
 model, which sees the responses of the tools called before. Then the model writes the descriptions in one request.
 That is one or two model requests per tool, no agent loop; see [docs/enrich.md](docs/enrich.md). Tools of other methods
 are only described from the spec, unless you allow them with `--allow-method`. Use `--skip-tool` for `get` endpoints that
-change data or cost money. Existing entries in the file are kept (your hand edits survive); `--refresh` regenerates all.
-Without a command, `automcp` (or `python main.py`) starts the server.
+change data or cost money. Described tools are skipped (your hand edits survive); `--refresh` describes all again.
 
-A missing or malformed file stops the server with an error; entries for tools or parameters that no longer exist are skipped with a warning.
+### Multi-step tools
+
+A multi-step tool runs several API tools one after another. The model writes the recipe once; no LLM runs when the agent
+calls it. You can also write or edit recipes by hand:
+
+```json
+{
+  "name": "getOrderWithPet",
+  "description": "Get an order together with the pet it is for.",
+  "inputSchema": {"type": "object", "properties": {"orderId": {"type": "integer"}}, "required": ["orderId"]},
+  "steps": [
+    {"id": "order", "tool": "getOrderById", "arguments": {"orderId": "$input.orderId"}},
+    {"id": "pet", "tool": "getPetById", "arguments": {"petId": "$order.petId"}}
+  ],
+  "output": {"status": "$order.status", "pet": "$pet"}
+}
+```
+
+- `$input.<name>` is an input, `$<step id>` a whole response, `$pets.0.id` a part of it. A text that starts with `$` is written `$$...`.
+- Without `output` the agent gets the response of the last step.
+- The first failed step stops the run; the agent gets the reason and the finished steps. Nothing is undone.
+- A recipe that cannot run is skipped with a warning; `automcp check` lists the reasons.
+
+Say what you need with `--task`; the model then makes one tool per task and nothing else, or explains why it cannot:
+
+```bash
+automcp generate multi-step-tools --task "Show an order together with its pet" --task "Find the first available pet"
+```
+
+Without `--task` the model offers up to `--max-tools` combinations itself.
+
+Options: `--task TEXT`, `--model`, `--skip-tool NAME`, `--refresh`, `--max-tools N`, and `--allow-method post` to let the model use tools that
+change data; by default it only sees `get` tools.
 
 ## Testing
 
@@ -130,12 +170,14 @@ python tests/agent_simulation.py
 ## Project structure
 
 - `auto_mcp/server.py` — `AutoMCP`: puts the parts together
-- `auto_mcp/cli/` — `automcp` commands (`project.py`: `init` and entry point, `commands.py`, `llm_context.py`)
+- `auto_mcp/cli/` — `automcp` commands (`project.py`: `init` and entry point, `commands.py`, `generate.py`)
 - `auto_mcp/protocol/` — MCP over JSON-RPC: steps, registry, errors, per-server context
 - `auto_mcp/transport/` — stdio and Streamable HTTP (sessions, SSE)
 - `auto_mcp/openapi/` — spec loader, tools, argument validation, API client
 - `auto_mcp/llm/` — `LLMService`: the chat model shared by every LLM feature
-- `auto_mcp/descriptions/` — description overrides and their LLM generation (`enrich/`: `EnrichService`, `ArgumentPlanner`, `ApiProbe`, `DescriptionWriter`)
+- `auto_mcp/tools_file/` — `ToolsFile` and its comparison with the spec
+- `auto_mcp/multi_step/` — multi-step tools: recipe, references, validator, executor, LLM generation
+- `auto_mcp/descriptions/` — improved descriptions and their LLM generation (`enrich/`: `EnrichService`, `ArgumentPlanner`, `ApiProbe`, `DescriptionWriter`)
 
 ## Roadmap
 

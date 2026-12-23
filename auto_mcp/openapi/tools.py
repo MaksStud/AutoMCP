@@ -6,7 +6,7 @@ from auto_mcp.constants import JSON_CONTENT_TYPE
 from auto_mcp.openapi.validation import ArgumentsValidator
 
 
-class Tool(BaseModel):
+class BaseTool(BaseModel):
     """MCP tool description as it is shown to the client in ``tools/list``."""
 
     model_config = ConfigDict(populate_by_name=True)
@@ -14,10 +14,6 @@ class Tool(BaseModel):
     name: str
     description: str = ""
     input_schema: dict[str, Any] = Field(alias="inputSchema")
-    method: str = Field(exclude=True)
-    path: str = Field(exclude=True)
-    param_locations: dict[str, str] = Field(exclude=True)
-    body_content_type: str = Field(default=JSON_CONTENT_TYPE, exclude=True)
     _validator: ArgumentsValidator = PrivateAttr()
 
     def model_post_init(self, __context: Any) -> None:
@@ -38,14 +34,26 @@ class Tool(BaseModel):
         return self._validator.validate(arguments)
 
 
+class Tool(BaseTool):
+    """A tool that stands for one API operation."""
+
+    method: str = Field(exclude=True)
+    path: str = Field(exclude=True)
+    param_locations: dict[str, str] = Field(alias="paramLocations", exclude=True)
+    body_content_type: str = Field(default=JSON_CONTENT_TYPE, alias="bodyContentType", exclude=True)
+    response_schema: dict[str, Any] | None = Field(default=None, alias="responseSchema", exclude=True)
+    # Set once an LLM or a person wrote the descriptions, so that regenerating the tools keeps them.
+    described: bool = Field(default=False, exclude=True)
+
+
 class ToolRegistry:
     """The only place where all tools are gathered: ``name`` -> tool."""
 
     def __init__(self) -> None:
         """Start with no tools."""
-        self._tools: dict[str, Tool] = {}
+        self._tools: dict[str, BaseTool] = {}
 
-    def register(self, tool: Tool) -> None:
+    def register(self, tool: BaseTool) -> None:
         """
         Add a tool to the registry, replacing any tool with the same name.
 
@@ -53,7 +61,7 @@ class ToolRegistry:
         """
         self._tools[tool.name] = tool
 
-    def get(self, name: str) -> Tool | None:
+    def get(self, name: str) -> BaseTool | None:
         """
         Find a tool by its name.
 
@@ -62,10 +70,18 @@ class ToolRegistry:
         """
         return self._tools.get(name)
 
-    def list_tools(self) -> list[Tool]:
+    def list_tools(self) -> list[BaseTool]:
         """
         Return all registered tools.
 
         :returns: The tools in registration order.
         """
         return list(self._tools.values())
+
+    def api_tools(self) -> list[Tool]:
+        """
+        Return the tools that stand for one API operation.
+
+        :returns: The tools in registration order.
+        """
+        return [tool for tool in self._tools.values() if isinstance(tool, Tool)]

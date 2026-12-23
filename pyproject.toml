@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "auto-mcp"
-version = "0.1.0"
+version = "0.2.0"
 description = "Run an MCP server from an OpenAPI file"
 requires-python = ">=3.10"
 dependencies = ["pydantic>=2", "httpx>=0.28", "jsonschema>=4", "referencing>=0.30", "starlette>=0.40", "uvicorn>=0.30", "langchain>=1.0", "typer>=0.12"]

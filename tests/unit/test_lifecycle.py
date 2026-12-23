@@ -125,3 +125,15 @@ async def test_two_servers_do_not_share_state(make_server: Factory) -> None:
     assert second._context.tools.list_tools() == []
     assert (first._context.api_client.base_url, second._context.api_client.base_url) == ("http://one", "http://two")
     assert (await call(second, "initialize", {"protocolVersion": "x"}))["result"]["serverInfo"]["name"] == "second"
+
+
+async def test_crash_inside_a_tool_call_does_not_stop_the_server(make_server: Factory) -> None:
+    """A schema that cannot be evaluated gives an error result, and the server goes on."""
+    broken = {"paths": {"/a": {"get": {"operationId": "op", "parameters": [{"name": "q", "in": "query", "schema": {"type": "integer"}}]}}}}
+    server = make_server(broken)
+    server._context.tools.get("op").input_schema["properties"]["q"] = {"$ref": "#/$defs/nope"}
+
+    result = (await call(server, "tools/call", {"name": "op", "arguments": {"q": 1}}))["result"]
+
+    assert result["isError"] and "op" in result["content"][0]["text"]
+    assert (await call(server, "ping"))["result"] == {}

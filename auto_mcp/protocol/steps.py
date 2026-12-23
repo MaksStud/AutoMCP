@@ -3,9 +3,11 @@ from typing import Any
 
 import httpx
 
-from auto_mcp.constants import API_REQUEST_FAILED, INVALID_ARGUMENTS, UNKNOWN_TOOL, VERSION
+from auto_mcp.constants import API_REQUEST_FAILED, INVALID_ARGUMENTS, TOOL_CRASHED, UNKNOWN_TOOL, VERSION
+from auto_mcp.multi_step.executor import MultiStepExecutor
+from auto_mcp.multi_step.tool import MultiStepTool
 from auto_mcp.protocol.step import Lifecycle
-from auto_mcp.openapi.tools import Tool
+from auto_mcp.openapi.tools import BaseTool, Tool
 
 logger = logging.getLogger("auto_mcp")
 
@@ -59,7 +61,7 @@ class ToolsList(Lifecycle):
 
 
 class ToolsCall(Lifecycle):
-    """``tools/call``: run one tool against the API."""
+    """``tools/call``: run one tool, or the steps of a multi-step tool, against the API."""
 
     method = "tools/call"
 
@@ -78,9 +80,28 @@ class ToolsCall(Lifecycle):
         if tool is None:
             return self._unknown_tool(name)
 
+        try:
+            return await self._run(tool, arguments)
+        except Exception as error:  # one broken tool must not stop the server
+            logger.exception("Tool %s crashed", name)
+            return self._text_result(TOOL_CRASHED.format(name=name, error=error), is_error=True)
+
+    async def _run(self, tool: BaseTool, arguments: Any) -> dict[str, Any]:
+        """
+        Validate the arguments and run a tool.
+
+        :param tool: The tool.
+        :param arguments: The arguments as the client sent them.
+        :returns: The MCP tool result.
+        """
         problems = tool.validate_arguments(arguments)
         if problems:
-            return self._invalid_arguments(name, problems)
+            return self._invalid_arguments(tool.name, problems)
+
+        if isinstance(tool, MultiStepTool):
+            executor = MultiStepExecutor(self.context.tools, self.context.api_client)
+            text, is_error = await executor.run(tool, arguments)
+            return self._text_result(text, is_error)
 
         return await self._call_api(tool, arguments)
 
