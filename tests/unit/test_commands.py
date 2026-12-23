@@ -7,18 +7,18 @@ import httpx
 import pytest
 from typer.testing import CliRunner
 
-from auto_mcp import AutoMCP, LLMService
+from auto_mcp import AutoMCP
 from auto_mcp.cli.project import ProjectCommandLine
 from auto_mcp.descriptions.enrich.arguments import ArgumentSets
 from auto_mcp.descriptions.enrich.submission import Submission
-from tests.unit.fakes import FakeModel
+from tests.unit.fakes import FakeModel, fake_llm
 
 PARAMETER = {"name": "petId", "in": "path", "required": True, "schema": {"type": "integer"}}
 SPEC = {"paths": {
     "/pets/{petId}": {"get": {"operationId": "getPet", "parameters": [PARAMETER]}},
     "/others/{petId}": {"get": {"operationId": "getOther", "parameters": [PARAMETER]}},
 }}
-SUBMIT = {"description": "Better", "parameters": {"petId": "Pet id"}}
+SUBMIT = {"description": "Better", "access": "read", "parameters": {"petId": "Pet id"}}
 
 
 def run_generate_descriptions(
@@ -34,12 +34,12 @@ def run_generate_descriptions(
     :returns: The ``CliRunner`` result.
     """
     spec = write_json("spec.json", SPEC)
-    llm = LLMService("fake:model", model=model)
-    server = AutoMCP(False, str(spec), base_url="http://api.test", headers={"X-Key": "a=b"}, tools_file=str(tools_file) if tools_file else None, llm=llm)
+    server = AutoMCP(False, str(spec), base_url="http://api.test", headers={"X-Key": "a=b"}, tools_file=str(tools_file) if tools_file else None)
     if tools_file is not None:
         server.generate_tools()
 
-    return CliRunner().invoke(server._cli(), ["generate", "descriptions", *args])
+    with fake_llm(model):
+        return CliRunner().invoke(server._cli(), ["generate", "descriptions", *args])
 
 
 def test_generate_descriptions_writes_into_the_tools_file(write_json: Callable[[str, dict[str, Any]], Path], tmp_path: Path) -> None:

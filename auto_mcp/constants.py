@@ -1,7 +1,7 @@
 import re
 
 SERVER_NAME: str = "auto_mcp"
-VERSION: str = "0.2.0"
+VERSION: str = "0.3.0"
 
 # Standard JSON-RPC 2.0 error codes.
 PARSE_ERROR: int = -32700
@@ -30,7 +30,9 @@ MULTIPART_CONTENT_TYPE: str = "multipart/form-data"
 # In order of preference: the first one an operation offers is used for its request body.
 BODY_CONTENT_TYPES: tuple[str, ...] = (JSON_CONTENT_TYPE, FORM_CONTENT_TYPE, MULTIPART_CONTENT_TYPE)
 
-DEFAULT_LLM_MODEL: str = "google_genai:gemini-3.5-flash-lite"
+LLM_MODEL_VARIABLE: str = "LLM_MODEL"
+LLM_API_KEY_VARIABLE: str = "LLM_API_KEY"
+ENV_FILE: str = ".env"
 DEFAULT_MAX_CALLS: int = 3
 MAX_RESPONSE_CHARS: int = 2000
 # Schema keys that hold a value valid for a parameter, in order of preference.
@@ -42,7 +44,9 @@ WRITER_INSTRUCTIONS: str = (
     "You write documentation for an API tool that an AI agent will call. You get the tool, its input schema and, "
     "when available, real calls of it with their responses. Write a clear description of what the tool does and "
     "when to use it, and a description for each parameter. Use a dotted path (e.g. body.name) for fields inside "
-    "the request body."
+    "the request body. Also say what the tool does to the data, from its method, path and meaning: read if it only "
+    "reads, write if it adds something that can be undone, destructive if it deletes or overwrites data, spends "
+    "money or cannot be undone. A GET that changes data is not read."
 )
 PLANNER_INSTRUCTIONS: str = (
     "You choose arguments to try an API tool against the real API, so that its responses can be documented. Use "
@@ -62,6 +66,7 @@ TOOL_CRASHED: str = "Tool {name} failed: {error!r}"
 UNKNOWN_TOOL: str = "Unknown tool: {name}"
 BLANK_DESCRIPTION: str = "description is blank"
 SUBMIT_DESCRIPTION_HELP: str = "What the tool does and when to use it."
+SUBMIT_ACCESS_HELP: str = "What the tool does to the data: read, write or destructive."
 SUBMIT_PARAMETERS_HELP: str = "Parameter path -> description."
 ARGUMENT_SETS_HELP: str = "Each item is one set of arguments as a JSON object."
 INVALID_SAMPLES: str = "{path} must map tool names to an arguments object or a list of them"
@@ -80,7 +85,7 @@ if __name__ == "__main__":
 """
 
 GENERATE_HELP: str = "Generate the files the server reads."
-MODEL_OPTION_HELP: str = "LangChain model as provider:model; default from AutoMCP(llm=...)."
+MODEL_OPTION_HELP: str = "LangChain model as provider:model."
 ALLOW_METHOD_OPTION_HELP: str = "Also call tools of this method (besides get); repeatable."
 SKIP_TOOL_OPTION_HELP: str = "Never call this tool, even if it is a get; repeatable."
 REFRESH_OPTION_HELP: str = "Regenerate everything and discard hand edits."
@@ -95,7 +100,7 @@ TOOL_NAME_HELP: str = "Tool name."
 TOOL_ARGUMENTS_HELP: str = "Arguments as a JSON object."
 ARGUMENTS_NOT_OBJECT: str = "Arguments must be a JSON object"
 NO_PROBLEMS_FOUND: str = "No problems found."
-TOOLS_TABLE_COLUMNS: tuple[str, ...] = ("Tool", "Operation", "Description")
+TOOLS_TABLE_COLUMNS: tuple[str, ...] = ("Tool", "Operation", "Access", "Description")
 # Wide enough that long descriptions are not wrapped into many short lines.
 TOOLS_TABLE_WIDTH: int = 200
 

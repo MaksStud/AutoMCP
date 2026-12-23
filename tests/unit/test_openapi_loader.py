@@ -183,7 +183,7 @@ def test_client_does_not_see_internal_fields(write_json: WriteJson) -> None:
 
     tool = load(write_json("spec.json", spec))["op"]
 
-    assert set(tool.model_dump(by_alias=True)) == {"name", "description", "inputSchema"}
+    assert set(tool.model_dump(by_alias=True)) == {"name", "description", "inputSchema", "annotations"}
 
 
 def test_boolean_response_schema_is_unknown(write_json: WriteJson) -> None:

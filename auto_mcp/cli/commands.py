@@ -88,7 +88,7 @@ class ServerCommands:
         """
         table = Table(*TOOLS_TABLE_COLUMNS)
         for tool in tools:
-            table.add_row(tool.name, self._operation(tool), tool.description)
+            table.add_row(tool.name, self._operation(tool), tool.level.value, tool.description)
 
         Console(width=TOOLS_TABLE_WIDTH).print(table)
 

@@ -1,7 +1,12 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
+import pytest
 from langchain_core.messages import BaseMessage
 from pydantic import BaseModel
+
+from auto_mcp.llm.service import LLMService
 
 
 class FakeModel:
@@ -51,3 +56,15 @@ class FakeModel:
         :returns: The content of that request's last message.
         """
         return self.calls[index][-1].content
+
+
+@contextmanager
+def fake_llm(model: FakeModel) -> Iterator[None]:
+    """
+    Make the ``generate`` commands talk to a fake model.
+
+    :param model: The fake model.
+    """
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr("auto_mcp.server.LLMService", lambda name: LLMService(name, model=model))
+        yield
