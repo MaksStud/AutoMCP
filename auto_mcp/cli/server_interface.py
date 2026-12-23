@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any
 
-from auto_mcp.openapi.tools import Tool
+from auto_mcp.openapi.tools import BaseTool
 
 
 class Server(ABC):
@@ -42,7 +42,7 @@ class Server(ABC):
         """
 
     @abstractmethod
-    def list_tools(self) -> list[Tool]:
+    def list_tools(self) -> list[BaseTool]:
         """
         Load the tools as the agent sees them.
 

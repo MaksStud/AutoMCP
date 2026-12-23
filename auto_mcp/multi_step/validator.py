@@ -29,6 +29,25 @@ class RecipeValidator:
         self._tools = {tool.name: tool for tool in tools}
         self._references = References()
 
+    def validate_all(self, entries: list[Any]) -> tuple[list[MultiStepTool], list[str]]:
+        """
+        Check the entries of ``multi_step_tools`` one by one.
+
+        :param entries: The entries as they are written in the file.
+        :returns: The tools that can run, and one message per problem of the others.
+        """
+        tools: list[MultiStepTool] = []
+        problems: list[str] = []
+
+        for entry in entries:
+            taken = {tool.name for tool in tools}
+            tool, entry_problems = self.validate(entry, taken)
+            problems.extend(entry_problems)
+            if tool is not None:
+                tools.append(tool)
+
+        return tools, problems
+
     def validate(self, entry: Any, taken: set[str]) -> tuple[MultiStepTool | None, list[str]]:
         """
         Check one entry of ``multi_step_tools``.

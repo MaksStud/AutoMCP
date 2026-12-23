@@ -23,9 +23,11 @@ from auto_mcp.constants import (
 from auto_mcp.descriptions.carrier import DescriptionCarrier
 from auto_mcp.descriptions.enrich.service import EnrichService
 from auto_mcp.llm.service import LLMService
+from auto_mcp.multi_step.tool import MultiStepTool
+from auto_mcp.multi_step.validator import RecipeValidator
 from auto_mcp.openapi.api_client import ApiClient
 from auto_mcp.openapi.loader import OpenAPILoader
-from auto_mcp.openapi.tools import Tool, ToolRegistry
+from auto_mcp.openapi.tools import BaseTool, Tool, ToolRegistry
 from auto_mcp.protocol.context import ServerContext
 from auto_mcp.protocol.errors import JsonRpcError
 from auto_mcp.protocol.registry import Registry
@@ -118,7 +120,7 @@ class AutoMCP(Server):
         else:
             self._run_stdio()
 
-    def list_tools(self) -> list[Tool]:
+    def list_tools(self) -> list[BaseTool]:
         """
         Load the tools as the agent will see them.
 
@@ -170,10 +172,13 @@ class AutoMCP(Server):
 
         try:
             saved = self._tools_file.read_tools()
+            recipes = self._tools_file.read_recipes()
         except ToolsFileError as error:
             return [str(error)]
 
-        return ToolsDiff().compare(saved, current)
+        _, recipe_problems = RecipeValidator(saved).validate_all(recipes)
+
+        return [*ToolsDiff().compare(saved, current), *recipe_problems]
 
     def generate_tools(self) -> int:
         """
@@ -191,6 +196,7 @@ class AutoMCP(Server):
             file.write_tools(tools)
         except ToolsFileError as error:
             sys.exit(str(error))
+        self._multi_step_tools(tools)
 
         return len(tools)
 
@@ -254,11 +260,28 @@ class AutoMCP(Server):
             sys.exit(str(error))
 
     def _load_tools(self) -> None:
-        """Register the tools this server offers."""
-        tools = self._api_tools()
+        """Register the tools this server offers: the API tools, then the multi-step ones."""
+        api_tools = self._api_tools()
+        tools = [*api_tools, *self._multi_step_tools(api_tools)]
 
         for tool in tools:
             self._context.tools.register(tool)
+
+    def _multi_step_tools(self, api_tools: list[Tool]) -> list[MultiStepTool]:
+        """
+        Read the multi-step tools and warn about the ones that cannot run.
+
+        :param api_tools: The tools the steps may use.
+        :returns: The tools that can run; none without a tools file.
+        """
+        if self._tools_file is None:
+            return []
+
+        tools, problems = RecipeValidator(api_tools).validate_all(self._tools_file.read_recipes())
+        for problem in problems:
+            logger.warning(problem)
+
+        return tools
 
     async def _process(self, raw_message: str) -> dict[str, Any] | None:
         """

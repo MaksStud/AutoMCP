@@ -4,6 +4,8 @@ from typing import Any
 import httpx
 
 from auto_mcp.constants import API_REQUEST_FAILED, INVALID_ARGUMENTS, UNKNOWN_TOOL, VERSION
+from auto_mcp.multi_step.executor import MultiStepExecutor
+from auto_mcp.multi_step.tool import MultiStepTool
 from auto_mcp.protocol.step import Lifecycle
 from auto_mcp.openapi.tools import Tool
 
@@ -59,7 +61,7 @@ class ToolsList(Lifecycle):
 
 
 class ToolsCall(Lifecycle):
-    """``tools/call``: run one tool against the API."""
+    """``tools/call``: run one tool, or the steps of a multi-step tool, against the API."""
 
     method = "tools/call"
 
@@ -81,6 +83,11 @@ class ToolsCall(Lifecycle):
         problems = tool.validate_arguments(arguments)
         if problems:
             return self._invalid_arguments(name, problems)
+
+        if isinstance(tool, MultiStepTool):
+            executor = MultiStepExecutor(self.context.tools, self.context.api_client)
+            text, is_error = await executor.run(tool, arguments)
+            return self._text_result(text, is_error)
 
         return await self._call_api(tool, arguments)
 
