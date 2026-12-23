@@ -118,6 +118,20 @@ That is one or two model requests per tool, no agent loop; see [docs/enrich.md](
 are only described from the spec, unless you allow them with `--allow-method`. Use `--skip-tool` for `get` endpoints that
 change data or cost money. Described tools are skipped (your hand edits survive); `--refresh` describes all again.
 
+### Dangerous tools
+
+Every tool tells the client what it does to the data, so that the client can ask you before a call:
+
+| `access` | Default for | MCP hints |
+|---|---|---|
+| `read` | `GET` | `readOnlyHint` |
+| `write` | `POST` | none |
+| `destructive` | `PUT`, `PATCH`, `DELETE` | `destructiveHint` |
+
+`generate descriptions` also writes `access` into each tool: the model may raise the level, for example for a payment, but
+not lower it. You can set any level by hand; only `--refresh` replaces it. A multi-step tool is as dangerous as its worst step. These are only hints:
+the server does not block calls, and a client may ignore them.
+
 ### Multi-step tools
 
 A multi-step tool runs several API tools one after another. The model writes the recipe once; no LLM runs when the agent
