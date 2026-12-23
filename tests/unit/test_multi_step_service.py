@@ -6,11 +6,11 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner, Result
 
-from auto_mcp import AutoMCP, LLMService
+from auto_mcp import AutoMCP
 from auto_mcp.multi_step.drafts import RecipeAssembler, RecipeDraft, RecipeDrafts, TaskAnswer
 from auto_mcp.openapi.tools import Tool
 from auto_mcp.tools_file.file import ToolsFile
-from tests.unit.fakes import FakeModel
+from tests.unit.fakes import FakeModel, fake_llm
 from tests.unit.multi_step_helpers import RECIPE, api_tools
 
 
@@ -50,9 +50,10 @@ def generate(tmp_path: Path, model: FakeModel, *args: str, recipes: list[Any] | 
     file = ToolsFile(tmp_path / "tools.json")
     file.write_tools(api_tools() if tools is None else tools)
     file.write_recipes(recipes or [])
-    server = AutoMCP(False, "openapi.json", tools_file=str(tmp_path / "tools.json"), llm=LLMService("fake:model", model=model))
+    server = AutoMCP(False, "openapi.json", tools_file=str(tmp_path / "tools.json"))
 
-    return CliRunner().invoke(server._cli(), ["generate", "multi-step-tools", *args])
+    with fake_llm(model):
+        return CliRunner().invoke(server._cli(), ["generate", "multi-step-tools", *args])
 
 
 def saved(tmp_path: Path) -> list[Any]:

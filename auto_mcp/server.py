@@ -56,7 +56,6 @@ class AutoMCP(Server):
         allow_remote_refs: bool = False,
         name: str = SERVER_NAME,
         tools_file: str | None = None,
-        llm: LLMService | None = None,
     ) -> None:
         """
         :param is_server: ``True`` to serve over HTTP, ``False`` to talk over stdin/stdout.
@@ -69,7 +68,6 @@ class AutoMCP(Server):
         :param name: Server name reported to the client in ``initialize``.
         :param tools_file: Path to the file written by ``automcp generate``. The tools are served from it, not from
             ``openapi_file``; ``None`` to build them from ``openapi_file`` on every start.
-        :param llm: The chat model of the LLM features; ``None`` for the one in ``LLM_MODEL``.
         """
         self.name = name
         self._is_server = is_server
@@ -78,7 +76,6 @@ class AutoMCP(Server):
         self._port = port
         self._allow_remote_refs = allow_remote_refs
         self._tools_file = ToolsFile(Path(tools_file)) if tools_file is not None else None
-        self._llm = llm if llm is not None else LLMService()
         self._registry = Registry(STEPS)
         api_client = ApiClient()
         api_client.base_url = base_url
@@ -208,12 +205,12 @@ class AutoMCP(Server):
         return len(tools)
 
     def enrich(
-        self, model: str | None, max_calls: int, allow_methods: set[str], skip_tools: set[str], refresh: bool, samples: Path | None
+        self, model: str, max_calls: int, allow_methods: set[str], skip_tools: set[str], refresh: bool, samples: Path | None
     ) -> None:
         """
         Let an LLM write better descriptions for the tools of the tools file.
 
-        :param model: LangChain model as ``provider:model``; ``None`` for the ``llm`` given to ``AutoMCP``.
+        :param model: LangChain model as ``provider:model``.
         :param max_calls: API calls the model may make per tool.
         :param allow_methods: Lower-case methods, besides ``get``, whose tools the model may call.
         :param skip_tools: Names of tools the model must not call.
@@ -224,7 +221,7 @@ class AutoMCP(Server):
         file = self._required_tools_file()
         tools = self._api_tools()
 
-        llm = LLMService(model) if model else self._llm
+        llm = LLMService(model)
         enrich_service = EnrichService(llm, self._context.api_client, samples)
         try:
             enrich_service.run(tools, file, max_calls, allow_methods, skip_tools, refresh)
@@ -232,12 +229,12 @@ class AutoMCP(Server):
             sys.exit(str(error))
 
     def generate_multi_step_tools(
-        self, model: str | None, allow_methods: set[str], skip_tools: set[str], refresh: bool, max_tools: int, tasks: list[str]
+        self, model: str, allow_methods: set[str], skip_tools: set[str], refresh: bool, max_tools: int, tasks: list[str]
     ) -> int:
         """
         Let an LLM combine the tools of the tools file into multi-step ones and save them there.
 
-        :param model: LangChain model as ``provider:model``; ``None`` for the ``llm`` given to ``AutoMCP``.
+        :param model: LangChain model as ``provider:model``.
         :param allow_methods: Lower-case methods, besides ``get``, whose tools may be used in steps.
         :param skip_tools: Names of tools that must not be used.
         :param refresh: Replace the saved multi-step tools instead of adding to them.
@@ -248,7 +245,7 @@ class AutoMCP(Server):
         """
         file = self._required_tools_file()
         tools = self._api_tools()
-        llm = LLMService(model) if model else self._llm
+        llm = LLMService(model)
 
         try:
             return MultiStepService(llm, file).run(tools, allow_methods, skip_tools, refresh, max_tools, tasks)

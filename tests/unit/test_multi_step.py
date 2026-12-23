@@ -8,10 +8,10 @@ import httpx
 import pytest
 from typer.testing import CliRunner
 
-from auto_mcp import AutoMCP, LLMService
+from auto_mcp import AutoMCP
 from auto_mcp.descriptions.enrich.submission import Submission
 from auto_mcp.tools_file.file import ToolsFile
-from tests.unit.fakes import FakeModel
+from tests.unit.fakes import FakeModel, fake_llm
 from tests.unit.multi_step_helpers import RECIPE, api_tools
 
 ORDER = {"id": 1, "petId": 5, "status": "placed"}
@@ -274,10 +274,11 @@ def test_generate_tools_warns_about_recipes_it_broke(
 def test_generate_descriptions_leaves_multi_step_tools_alone(tmp_path: Path) -> None:
     """Only API tools are described; the recipes stay as they are."""
     model = FakeModel([Submission(description="Better", access="read") for _ in api_tools()])
-    server = make_server(tmp_path, RECIPE, llm=LLMService("fake:model", model=model))
+    server = make_server(tmp_path, RECIPE)
     skipped = [argument for tool in api_tools() for argument in ("--skip-tool", tool.name)]
 
-    result = CliRunner().invoke(server._cli(), ["generate", "descriptions", *skipped])
+    with fake_llm(model):
+        result = CliRunner().invoke(server._cli(), ["generate", "descriptions", *skipped])
 
     assert result.exit_code == 0, result.output
     assert len(model.calls) == len(api_tools())

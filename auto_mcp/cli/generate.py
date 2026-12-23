@@ -9,6 +9,7 @@ from auto_mcp.constants import (
     DEFAULT_MAX_CALLS,
     DEFAULT_MAX_MULTI_STEP_TOOLS,
     GENERATE_HELP,
+    LLM_MODEL_VARIABLE,
     MAX_CALLS_OPTION_HELP,
     MAX_TOOLS_OPTION_HELP,
     MODEL_OPTION_HELP,
@@ -53,7 +54,7 @@ class GenerateCommands:
 
     def descriptions(
         self,
-        model: Annotated[str | None, typer.Option(help=MODEL_OPTION_HELP)] = None,
+        model: Annotated[str, typer.Option(help=MODEL_OPTION_HELP, envvar=LLM_MODEL_VARIABLE)],
         allow_method: Annotated[list[str] | None, typer.Option(help=ALLOW_METHOD_OPTION_HELP)] = None,
         skip_tool: Annotated[list[str] | None, typer.Option(help=SKIP_TOOL_OPTION_HELP)] = None,
         refresh: Annotated[bool, typer.Option(help=REFRESH_OPTION_HELP)] = False,
@@ -68,8 +69,8 @@ class GenerateCommands:
 
     def multi_step_tools(
         self,
+        model: Annotated[str, typer.Option(help=MODEL_OPTION_HELP, envvar=LLM_MODEL_VARIABLE)],
         task: Annotated[list[str] | None, typer.Option(help=TASK_OPTION_HELP)] = None,
-        model: Annotated[str | None, typer.Option(help=MODEL_OPTION_HELP)] = None,
         allow_method: Annotated[list[str] | None, typer.Option(help=MULTI_STEP_ALLOW_METHOD_HELP)] = None,
         skip_tool: Annotated[list[str] | None, typer.Option(help=MULTI_STEP_SKIP_TOOL_HELP)] = None,
         refresh: Annotated[bool, typer.Option(help=REFRESH_OPTION_HELP)] = False,

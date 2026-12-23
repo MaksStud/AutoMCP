@@ -33,7 +33,6 @@ BODY_CONTENT_TYPES: tuple[str, ...] = (JSON_CONTENT_TYPE, FORM_CONTENT_TYPE, MUL
 LLM_MODEL_VARIABLE: str = "LLM_MODEL"
 LLM_API_KEY_VARIABLE: str = "LLM_API_KEY"
 ENV_FILE: str = ".env"
-DEFAULT_LLM_MODEL: str = "google_genai:gemini-3.5-flash-lite"
 DEFAULT_MAX_CALLS: int = 3
 MAX_RESPONSE_CHARS: int = 2000
 # Schema keys that hold a value valid for a parameter, in order of preference.
@@ -86,7 +85,7 @@ if __name__ == "__main__":
 """
 
 GENERATE_HELP: str = "Generate the files the server reads."
-MODEL_OPTION_HELP: str = "LangChain model as provider:model; default from AutoMCP(llm=...), then from LLM_MODEL."
+MODEL_OPTION_HELP: str = "LangChain model as provider:model."
 ALLOW_METHOD_OPTION_HELP: str = "Also call tools of this method (besides get); repeatable."
 SKIP_TOOL_OPTION_HELP: str = "Never call this tool, even if it is a get; repeatable."
 REFRESH_OPTION_HELP: str = "Regenerate everything and discard hand edits."

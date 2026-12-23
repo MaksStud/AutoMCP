@@ -45,7 +45,6 @@ mcp.run()
 | `host`, `port` | HTTP server address |
 | `headers` | Headers sent with every API request |
 | `tools_file` | File with the generated tools; see [Tools file](#tools-file) |
-| `llm` | Chat model of the `generate` commands |
 
 Run the example: `python main.py`.
 
@@ -113,7 +112,7 @@ LLM_MODEL=google_genai:gemini-3.5-flash-lite
 LLM_API_KEY=...
 ```
 
-The model is taken from `--model`, then `AutoMCP(llm=LLMService("provider:model"))`, then `LLM_MODEL`. Without `LLM_API_KEY`
+`--model provider:model` overrides `LLM_MODEL`; without either the command stops with an error. Without `LLM_API_KEY`
 the provider's own variable is used, such as `GOOGLE_API_KEY` or `OPENAI_API_KEY`. `LLM_API_KEY` goes only to the provider
 named in `LLM_MODEL`.
 

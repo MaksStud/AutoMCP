@@ -28,12 +28,12 @@ class Server(ABC):
 
     @abstractmethod
     def enrich(
-        self, model: str | None, max_calls: int, allow_methods: set[str], skip_tools: set[str], refresh: bool, samples: Path | None
+        self, model: str, max_calls: int, allow_methods: set[str], skip_tools: set[str], refresh: bool, samples: Path | None
     ) -> None:
         """
         Generate better tool descriptions with an LLM.
 
-        :param model: LangChain model as ``provider:model``; ``None`` for the configured one.
+        :param model: LangChain model as ``provider:model``.
         :param max_calls: API calls the model may make per tool.
         :param allow_methods: Lower-case methods, besides ``get``, whose tools the model may call.
         :param skip_tools: Names of tools the model must not call.
@@ -43,12 +43,12 @@ class Server(ABC):
 
     @abstractmethod
     def generate_multi_step_tools(
-        self, model: str | None, allow_methods: set[str], skip_tools: set[str], refresh: bool, max_tools: int, tasks: list[str]
+        self, model: str, allow_methods: set[str], skip_tools: set[str], refresh: bool, max_tools: int, tasks: list[str]
     ) -> int:
         """
         Generate multi-step tools with an LLM and save them in the tools file.
 
-        :param model: LangChain model as ``provider:model``; ``None`` for the configured one.
+        :param model: LangChain model as ``provider:model``.
         :param allow_methods: Lower-case methods, besides ``get``, whose tools may be used in steps.
         :param skip_tools: Names of tools that must not be used.
         :param refresh: Replace the saved multi-step tools instead of adding to them.

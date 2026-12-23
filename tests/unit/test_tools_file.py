@@ -7,14 +7,14 @@ import httpx
 import pytest
 from typer.testing import CliRunner, Result
 
-from auto_mcp import AutoMCP, LLMService
+from auto_mcp import AutoMCP
 from auto_mcp.descriptions.enrich.submission import Submission
 from auto_mcp.openapi.access import Access
 from auto_mcp.openapi.tools import Tool
 from auto_mcp.tools_file.diff import ToolsDiff
 from auto_mcp.tools_file.file import ToolsFile, ToolsFileError
 from tests.unit.enrich_helpers import make_tool
-from tests.unit.fakes import FakeModel
+from tests.unit.fakes import FakeModel, fake_llm
 
 WriteJson = Callable[[str, dict[str, Any]], Path]
 RECIPE = {"name": "combo", "steps": []}
@@ -209,11 +209,12 @@ def test_generate_tools_keeps_descriptions_of_described_tools(write_json: WriteJ
 def test_generate_descriptions_works_from_the_file(write_json: WriteJson, tmp_path: Path) -> None:
     """The model describes the saved tools; the spec is not read."""
     model = FakeModel([Submission(description="Better", access="read", parameters={"petId": "Pet id"})])
-    server = make_server(write_json, tmp_path, llm=LLMService("fake:model", model=model))
+    server = make_server(write_json, tmp_path)
     invoke(server, "generate", "tools")
     (tmp_path / "openapi.json").unlink()
 
-    result = invoke(server, "generate", "descriptions", "--skip-tool", "getPet")
+    with fake_llm(model):
+        result = invoke(server, "generate", "descriptions", "--skip-tool", "getPet")
 
     assert result.exit_code == 0, result.output
     assert "Better" in invoke(server, "tools").output
