@@ -184,3 +184,10 @@ def test_client_does_not_see_internal_fields(write_json: WriteJson) -> None:
     tool = load(write_json("spec.json", spec))["op"]
 
     assert set(tool.model_dump(by_alias=True)) == {"name", "description", "inputSchema"}
+
+
+def test_boolean_response_schema_is_unknown(write_json: WriteJson) -> None:
+    """``"schema": true`` is valid in OpenAPI 3.1 and tells nothing about the answer."""
+    spec = {"paths": {"/a": {"get": {"operationId": "op", "responses": {"200": {"content": {"application/json": {"schema": True}}}}}}}}
+
+    assert load(write_json("spec.json", spec))["op"].response_schema is None

@@ -186,7 +186,7 @@ class OpenAPILoader:
 
         for status in candidates:
             schema = responses.get(status, {}).get("content", {}).get(JSON_CONTENT_TYPE, {}).get("schema")
-            if schema is not None:
+            if isinstance(schema, dict):
                 return schema
 
         return None
