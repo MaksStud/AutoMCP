@@ -2,8 +2,8 @@ from collections.abc import Iterable
 from typing import Any
 
 from auto_mcp.protocol.context import ServerContext
-from auto_mcp.constants import METHOD_NOT_FOUND, METHOD_NOT_FOUND_MESSAGE
-from auto_mcp.protocol.errors import JsonRpcError
+from auto_mcp.constants import INVALID_PARAMS, METHOD_NOT_FOUND, METHOD_NOT_FOUND_MESSAGE
+from auto_mcp.protocol.errors import InvalidParamsError, JsonRpcError
 from auto_mcp.protocol.step import Lifecycle
 
 
@@ -28,4 +28,8 @@ class Registry:
         step = self._steps.get(method)
         if step is None:
             return JsonRpcError(METHOD_NOT_FOUND, METHOD_NOT_FOUND_MESSAGE.format(method=method)).response(request["id"])
-        return await step(request, context).to_dict()
+
+        try:
+            return await step(request, context).to_dict()
+        except InvalidParamsError as error:
+            return JsonRpcError(INVALID_PARAMS, str(error)).response(request["id"])
