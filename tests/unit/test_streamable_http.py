@@ -1,5 +1,6 @@
 import asyncio
 import json
+from collections.abc import Mapping
 from typing import Any
 
 import pytest
@@ -13,11 +14,12 @@ SESSION = "Mcp-Session-Id"
 SSE = "text/event-stream"
 
 
-async def fake_process(raw: str) -> dict[str, Any] | None:
+async def fake_process(raw: str, headers: Mapping[str, str]) -> dict[str, Any] | None:
     """
     Answer requests like the server would, without any tools.
 
     :param raw: The raw JSON-RPC message.
+    :param headers: The headers of the request; not used.
     :returns: A result echoing the method, or ``None`` for a notification.
     """
     message = json.loads(raw)
