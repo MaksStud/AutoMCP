@@ -259,8 +259,16 @@ AutoMCP(
 ).run()
 ```
 
-Each person puts their token into the settings of their client. In `.mcp.json` of Claude Code, `${SHOP_TOKEN}` is taken
-from the person's environment, so the token itself is not in the file:
+Each person gives their token to the MCP client on their own computer, never in the chat. The client then sends it with
+every request. In Claude Code there are two ways.
+
+**With a command**, only for yourself:
+
+```bash
+claude mcp add --transport http shop https://mcp.example.com --header "Authorization: Bearer your-token"
+```
+
+**With `.mcp.json`**, which the whole team can keep in git, because the token itself is not in it:
 
 ```json
 {
@@ -272,6 +280,13 @@ from the person's environment, so the token itself is not in the file:
     }
   }
 }
+```
+
+Each person sets their own `SHOP_TOKEN` before they start Claude Code:
+
+```bash
+export SHOP_TOKEN=your-token
+claude
 ```
 
 - Another header works the same way, for example `forward_headers=["X-API-Key"]`.
@@ -556,6 +571,7 @@ For order 5 the agent gets:
 | `The model gave no usable ...`                                             | Read the warnings above the message, then make the task more precise or try a stronger model    |
 | New tools or prompts do not appear in the client                             | Restart the server, then reconnect the client (`/mcp` in Claude Code)                         |
 | Tools return `401` or `403`                                              | Pass the token in [`headers`](#an-api-that-needs-a-token)                                      |
+| `Not called: the MCP client must send these headers` | Add [your token](#a-shared-server-where-everyone-has-their-own-token) to the settings of the client, then reconnect it |
 | `API request failed`                                                       | Check `base_url` and that the API is running                                                  |
 | A tool returns `500`                                                       | The error comes from the API itself: look at its logs                |
 
