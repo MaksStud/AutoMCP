@@ -1,3 +1,5 @@
+**English** | [Українська](README.uk.md)
+
 # AutoMCP
 
 Turn an OpenAPI file into an [MCP](https://modelcontextprotocol.io) server. Every API operation becomes a tool that an AI
@@ -99,11 +101,11 @@ Generated 3 tools.
 automcp tools
 ```
 
-| Tool | Operation | Access | Description |
-|---|---|---|---|
-| getOrder | GET /orders/{orderId} | read | Get an order |
-| getCustomer | GET /customers/{customerId} | read | Get a customer |
-| createOrder | POST /orders | write | Create an order |
+| Tool        | Operation                   | Access | Description     |
+| ----------- | --------------------------- | ------ | --------------- |
+| getOrder    | GET /orders/{orderId}       | read   | Get an order    |
+| getCustomer | GET /customers/{customerId} | read   | Get a customer  |
+| createOrder | POST /orders                | write  | Create an order |
 
 **6. Try one.** This sends a real request, `GET https://api.example.com/orders/5`, and prints the answer of the API:
 
@@ -207,17 +209,17 @@ if __name__ == "__main__":
     ).run()
 ```
 
-| Parameter             | Default                   | Description                                                                               |
-| --------------------- | ------------------------- | ----------------------------------------------------------------------------------------- |
-| `is_server`         | required                  | Default transport: `True` for HTTP, `False` for stdio                                 |
-| `openapi_file`      | required                  | Path to the OpenAPI JSON file                                                             |
-| `base_url`          | `http://localhost:8000` | Address of the API that the tools call; `servers` of the OpenAPI file is not used       |
-| `tools_file`        | `None`                  | Path to `tools.json`; the `generate` commands need it                                 |
-| `headers`           | `None`                  | Headers sent with every API request, for example for authorization                        |
-| `forward_headers` | `None` | Headers that each HTTP client must send and that go on to the API; see [below](#a-shared-server-where-everyone-has-their-own-token) |
-| `host`, `port`    | `127.0.0.1`, `8080`   | Address of the HTTP server                                                                |
-| `name`              | `auto_mcp`              | Server name shown to the client                                                           |
-| `allow_remote_refs` | `False`                 | Allow `$ref` in the OpenAPI file to be downloaded over HTTP(S); local files always work |
+| Parameter             | Default                   | Description                                                                                                                        |
+| --------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `is_server`         | required                  | Default transport: `True` for HTTP, `False` for stdio                                                                          |
+| `openapi_file`      | required                  | Path to the OpenAPI JSON file                                                                                                      |
+| `base_url`          | `http://localhost:8000` | Address of the API that the tools call; `servers` of the OpenAPI file is not used                                                |
+| `tools_file`        | `None`                  | Path to `tools.json`; the `generate` commands need it                                                                          |
+| `headers`           | `None`                  | Headers sent with every API request, for example for authorization                                                                 |
+| `forward_headers`   | `None`                  | Headers that each HTTP client must send and that go on to the API; see [below](#a-shared-server-where-everyone-has-their-own-token) |
+| `host`, `port`    | `127.0.0.1`, `8080`   | Address of the HTTP server                                                                                                         |
+| `name`              | `auto_mcp`              | Server name shown to the client                                                                                                    |
+| `allow_remote_refs` | `False`                 | Allow `$ref` in the OpenAPI file to be downloaded over HTTP(S); local files always work                                          |
 
 Without `tools_file` the tools are built from the OpenAPI file on every start, with no improved descriptions, multi-step
 tools or prompts. With it, a changed OpenAPI file cannot silently change what the agent sees.
@@ -308,15 +310,14 @@ Only `generate descriptions`, `generate multi-step-tools` and `generate prompts`
    pip install "auto-mcp[google] @ git+https://github.com/MaksStud/AutoMCP.git"
    ```
 
-   | Provider | Install | `LLM_MODEL` starts with |
-   |---|---|---|
-   | Google Gemini | `auto-mcp[google]` | `google_genai:` |
-   | OpenAI | `auto-mcp[openai]` | `openai:` |
-   | Anthropic | `auto-mcp[anthropic]` | `anthropic:` |
+   | Provider      | Install                 | `LLM_MODEL` starts with |
+   | ------------- | ----------------------- | ------------------------- |
+   | Google Gemini | `auto-mcp[google]`    | `google_genai:`         |
+   | OpenAI        | `auto-mcp[openai]`    | `openai:`               |
+   | Anthropic     | `auto-mcp[anthropic]` | `anthropic:`            |
 
    Any other provider supported by LangChain works too: install its package yourself, for example
    `pip install langchain-mistralai`.
-
 2. Create `.env` next to `main.py`. The model is always `provider:model`:
 
    ```bash
@@ -558,22 +559,22 @@ For order 5 the agent gets:
 
 ## Troubleshooting
 
-| Message or problem                                                           | What to do                                                                                      |
-| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `There is no main.py here` or `No such command`                          | Go to the folder of `main.py`, or create one with `automcp init`                            |
-| `tools.json has no tools yet`                                              | Run `automcp generate tools`                                                                  |
-| `Pass tools_file="tools.json" to AutoMCP`                                  | Add `tools_file` to `main.py`                                                               |
-| `Missing option '--model'`                                                 | Add `LLM_MODEL` to `.env` in the current folder                                             |
-| `Initializing ChatVertexAI requires the langchain-google-vertexai package` | The provider is missing in `LLM_MODEL`: write `google_genai:gemini-...`, not `gemini-...` |
-| `Initializing ... requires the ... package`                                | Install AutoMCP [with your provider](#set-up-an-llm), for example `auto-mcp[google]`                                           |
-| `Option '--task' requires an argument`                                     | Put the text in quotes: `--task "Check an order"`                                             |
-| `There are no tools to combine` or `There are no tools for prompts`      | Your API has no suitable `GET` tools: add `--allow-method post`                             |
-| `The model gave no usable ...`                                             | Read the warnings above the message, then make the task more precise or try a stronger model    |
-| New tools or prompts do not appear in the client                             | Restart the server, then reconnect the client (`/mcp` in Claude Code)                         |
-| Tools return `401` or `403`                                              | Pass the token in [`headers`](#an-api-that-needs-a-token)                                      |
-| `Not called: the MCP client must send these headers` | Add [your token](#a-shared-server-where-everyone-has-their-own-token) to the settings of the client, then reconnect it |
-| `API request failed`                                                       | Check `base_url` and that the API is running                                                  |
-| A tool returns `500`                                                       | The error comes from the API itself: look at its logs                |
+| Message or problem                                                           | What to do                                                                                                            |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `There is no main.py here` or `No such command`                          | Go to the folder of `main.py`, or create one with `automcp init`                                                  |
+| `tools.json has no tools yet`                                              | Run `automcp generate tools`                                                                                        |
+| `Pass tools_file="tools.json" to AutoMCP`                                  | Add `tools_file` to `main.py`                                                                                     |
+| `Missing option '--model'`                                                 | Add `LLM_MODEL` to `.env` in the current folder                                                                   |
+| `Initializing ChatVertexAI requires the langchain-google-vertexai package` | The provider is missing in `LLM_MODEL`: write `google_genai:gemini-...`, not `gemini-...`                       |
+| `Initializing ... requires the ... package`                                | Install AutoMCP [with your provider](#set-up-an-llm), for example `auto-mcp[google]`                                 |
+| `Option '--task' requires an argument`                                     | Put the text in quotes: `--task "Check an order"`                                                                   |
+| `There are no tools to combine` or `There are no tools for prompts`      | Your API has no suitable `GET` tools: add `--allow-method post`                                                   |
+| `The model gave no usable ...`                                             | Read the warnings above the message, then make the task more precise or try a stronger model                          |
+| New tools or prompts do not appear in the client                             | Restart the server, then reconnect the client (`/mcp` in Claude Code)                                               |
+| Tools return `401` or `403`                                              | Pass the token in [`headers`](#an-api-that-needs-a-token)                                                            |
+| `Not called: the MCP client must send these headers`                       | Add [your token](#a-shared-server-where-everyone-has-their-own-token) to the settings of the client, then reconnect it |
+| `API request failed`                                                       | Check `base_url` and that the API is running                                                                        |
+| A tool returns `500`                                                       | The error comes from the API itself: look at its logs                                                                 |
 
 ## What is supported
 
