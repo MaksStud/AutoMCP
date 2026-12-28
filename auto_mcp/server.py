@@ -2,6 +2,8 @@ import asyncio
 import json
 import logging
 import sys
+from collections.abc import Mapping
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -59,6 +61,7 @@ class AutoMCP(Server):
         allow_remote_refs: bool = False,
         name: str = SERVER_NAME,
         tools_file: str | None = None,
+        forward_headers: list[str] | None = None,
     ) -> None:
         """
         :param is_server: ``True`` to serve over HTTP, ``False`` to talk over stdin/stdout.
@@ -71,6 +74,8 @@ class AutoMCP(Server):
         :param name: Server name reported to the client in ``initialize``.
         :param tools_file: Path to the file written by ``automcp generate``. The tools are served from it, not from
             ``openapi_file``; ``None`` to build them from ``openapi_file`` on every start.
+        :param forward_headers: Headers that every MCP client must send over HTTP and that go on to the API unchanged, e.g.
+            ``["Authorization"]``, so that each person uses their own token. Commands and stdio use only ``headers``.
         """
         self.name = name
         self._is_server = is_server
@@ -83,6 +88,7 @@ class AutoMCP(Server):
         api_client = ApiClient()
         api_client.base_url = base_url
         api_client.headers = headers if headers is not None else {}
+        api_client.forward_headers = forward_headers if forward_headers is not None else []
         self._context = ServerContext(name, ToolRegistry(), api_client)
 
     def run(self) -> None:
@@ -363,11 +369,12 @@ class AutoMCP(Server):
 
         return prompts
 
-    async def _process(self, raw_message: str) -> dict[str, Any] | None:
+    async def _process(self, raw_message: str, client_headers: Mapping[str, str] | None = None) -> dict[str, Any] | None:
         """
         Handle one raw JSON-RPC message.
 
         :param raw_message: The message text received from the client.
+        :param client_headers: The headers of the HTTP request; ``None`` if the message did not come over HTTP.
         :returns: The response, or ``None`` for a notification.
         """
         try:
@@ -377,7 +384,15 @@ class AutoMCP(Server):
         if "id" not in request:
             return None
 
-        return await self._registry.handle(request, self._context)
+        api_client = self._context.api_client
+        if client_headers is None or not api_client.forward_headers:
+            return await self._registry.handle(request, self._context)
+
+        personal_client = api_client.for_client(client_headers)
+        try:
+            return await self._registry.handle(request, replace(self._context, api_client=personal_client))
+        finally:
+            await personal_client.aclose()
 
     def _run_stdio(self) -> None:
         """Serve over stdin/stdout until stdin closes."""

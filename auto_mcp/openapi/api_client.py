@@ -1,5 +1,6 @@
 import asyncio
 import json
+from collections.abc import Mapping
 from typing import Any
 from urllib.parse import quote
 
@@ -16,8 +17,28 @@ class ApiClient:
         """Start without a base URL, default headers or an open HTTP client."""
         self.base_url: str = ""
         self.headers: dict[str, str] = {}
+        self.forward_headers: list[str] = []
+        self.missing_headers: list[str] = []
+        self._client_headers: dict[str, str] = {}
         self._client: httpx.AsyncClient | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
+
+    def for_client(self, client_headers: Mapping[str, str]) -> "ApiClient":
+        """
+        Make a client that calls the API on behalf of one MCP client.
+
+        It shares no HTTP client with the others, because cookies of the API would pass from one person to another.
+
+        :param client_headers: The headers of the MCP client's request; names are looked up as this mapping does.
+        :returns: The new client; its ``missing_headers`` names the ``forward_headers`` that the MCP client did not send.
+        """
+        client = ApiClient()
+        client.base_url = self.base_url
+        client.headers = self.headers
+        client._client_headers = {name: client_headers[name] for name in self.forward_headers if client_headers.get(name)}
+        client.missing_headers = [name for name in self.forward_headers if name not in client._client_headers]
+
+        return client
 
     async def call(self, tool: Tool, arguments: dict[str, Any]) -> httpx.Response:
         """
@@ -29,7 +50,10 @@ class ApiClient:
         """
         params = self._group_by_location(tool, arguments)
         path_params = {name: quote(str(value), safe="") for name, value in params["path"].items()}
-        headers = {**self.headers, **{name: str(value) for name, value in params["header"].items()}}
+        headers = httpx.Headers(self.headers)
+        headers.update({name: str(value) for name, value in params["header"].items()})
+        # Last, so that neither the server's own token nor an argument of the model replaces the person's token.
+        headers.update(self._client_headers)
         url = f"{self.base_url}{tool.path.format(**path_params)}"
 
         body = self._encode_body(tool.body_content_type, arguments.get("body"))

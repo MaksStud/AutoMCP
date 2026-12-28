@@ -165,7 +165,8 @@ or in `.mcp.json` of your project:
 ```
 
 > **Warning:** the server does not ask clients for a login. Whoever can reach it can call your API with the `headers` you
-> configured. Keep the default host `127.0.0.1`, or put your own authentication in front of the server.
+> configured. Keep the default host `127.0.0.1`, let [everyone use their own
+> token](#a-shared-server-where-everyone-has-their-own-token), or put your own authentication in front of the server.
 
 ### stdio: the client starts the server itself
 
@@ -213,6 +214,7 @@ if __name__ == "__main__":
 | `base_url`          | `http://localhost:8000` | Address of the API that the tools call; `servers` of the OpenAPI file is not used       |
 | `tools_file`        | `None`                  | Path to `tools.json`; the `generate` commands need it                                 |
 | `headers`           | `None`                  | Headers sent with every API request, for example for authorization                        |
+| `forward_headers` | `None` | Headers that each HTTP client must send and that go on to the API; see [below](#a-shared-server-where-everyone-has-their-own-token) |
 | `host`, `port`    | `127.0.0.1`, `8080`   | Address of the HTTP server                                                                |
 | `name`              | `auto_mcp`              | Server name shown to the client                                                           |
 | `allow_remote_refs` | `False`                 | Allow `$ref` in the OpenAPI file to be downloaded over HTTP(S); local files always work |
@@ -241,6 +243,45 @@ if __name__ == "__main__":
         headers={"Authorization": f"Bearer {os.environ['API_TOKEN']}"},
     ).run()
 ```
+
+### A shared server where everyone has their own token
+
+With `headers` all people use the API under one token. To let each person use their own, list the headers that the server
+takes from the MCP client and passes on to the API unchanged:
+
+```python
+AutoMCP(
+    is_server=True,
+    openapi_file="openapi.json",
+    tools_file="tools.json",
+    base_url="https://api.example.com",
+    forward_headers=["Authorization"],
+).run()
+```
+
+Each person puts their token into the settings of their client. In `.mcp.json` of Claude Code, `${SHOP_TOKEN}` is taken
+from the person's environment, so the token itself is not in the file:
+
+```json
+{
+  "mcpServers": {
+    "shop": {
+      "type": "http",
+      "url": "https://mcp.example.com",
+      "headers": {"Authorization": "Bearer ${SHOP_TOKEN}"}
+    }
+  }
+}
+```
+
+- Another header works the same way, for example `forward_headers=["X-API-Key"]`.
+- Without the header a tool is not called, and the agent is told which header is missing. The server never falls back to
+  another token.
+- Anyone can still see the list of tools and prompts; only calls need the token.
+- `automcp call`, `automcp generate descriptions` and stdio have no HTTP client, so they use `headers`.
+
+> **Warning:** the tokens of all people pass through the server. Put it behind HTTPS, and run it only where people may
+> trust it with their tokens. This is not the OAuth login that the MCP specification describes.
 
 ## Set up an LLM
 

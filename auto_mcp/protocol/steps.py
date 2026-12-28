@@ -3,7 +3,7 @@ from typing import Any
 
 import httpx
 
-from auto_mcp.constants import API_REQUEST_FAILED, INVALID_ARGUMENTS, TOOL_CRASHED, UNKNOWN_PROMPT, UNKNOWN_TOOL, VERSION
+from auto_mcp.constants import API_REQUEST_FAILED, INVALID_ARGUMENTS, MISSING_CLIENT_HEADERS, TOOL_CRASHED, UNKNOWN_PROMPT, UNKNOWN_TOOL, VERSION
 from auto_mcp.multi_step.executor import MultiStepExecutor
 from auto_mcp.multi_step.tool import MultiStepTool
 from auto_mcp.protocol.errors import InvalidParamsError
@@ -71,7 +71,7 @@ class ToolsCall(Lifecycle):
         Validate the arguments of a tool call and run it against the API.
 
         :returns: The MCP tool result; ``isError`` is true if the tool is unknown, the arguments
-            are invalid or the API call failed.
+            are invalid, the client did not send a header to forward, or the API call failed.
         """
         name = self.params["name"]
         arguments = self.params.get("arguments", {})
@@ -80,6 +80,10 @@ class ToolsCall(Lifecycle):
         tool = self.context.tools.get(name)
         if tool is None:
             return self._unknown_tool(name)
+
+        missing = self.context.api_client.missing_headers
+        if missing:
+            return self._text_result(MISSING_CLIENT_HEADERS.format(names=", ".join(missing)), is_error=True)
 
         try:
             return await self._run(tool, arguments)
