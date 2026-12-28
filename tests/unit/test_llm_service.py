@@ -53,7 +53,7 @@ def test_empty_key_is_not_sent(created: Created) -> None:
     assert created == [("fake:model", {})]
 
 
-@pytest.mark.parametrize("command", ["descriptions", "multi-step-tools"])
+@pytest.mark.parametrize("command", ["descriptions", "multi-step-tools", "prompts"])
 @pytest.mark.parametrize(("args", "expected"), [([], "fake:model"), (["--model", "openai:gpt"], "openai:gpt")])
 def test_model_comes_from_the_option_then_the_variable(
     monkeypatch: pytest.MonkeyPatch, command: str, args: list[str], expected: str
@@ -63,6 +63,7 @@ def test_model_comes_from_the_option_then_the_variable(
     used: list[str] = []
     monkeypatch.setattr(server, "enrich", lambda model, *rest: used.append(model))
     monkeypatch.setattr(server, "generate_multi_step_tools", lambda model, *rest: used.append(model) or 1)
+    monkeypatch.setattr(server, "generate_prompts", lambda model, *rest: used.append(model) or 1)
 
     result = CliRunner().invoke(server._cli(), ["generate", command, *args])
 
@@ -70,7 +71,7 @@ def test_model_comes_from_the_option_then_the_variable(
     assert used == [expected]
 
 
-@pytest.mark.parametrize("command", ["descriptions", "multi-step-tools"])
+@pytest.mark.parametrize("command", ["descriptions", "multi-step-tools", "prompts"])
 def test_missing_model_is_an_error(monkeypatch: pytest.MonkeyPatch, command: str) -> None:
     """Without a model the command stops and names the option and the variable."""
     monkeypatch.delenv("LLM_MODEL")

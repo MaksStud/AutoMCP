@@ -22,7 +22,7 @@ class ToolsFileError(ValueError):
 
 
 class ToolsFile:
-    """The JSON file the server takes its tools from: ``tools`` and ``multi_step_tools``."""
+    """The JSON file the server reads: ``tools``, ``multi_step_tools`` and ``prompts``."""
 
     def __init__(self, path: Path) -> None:
         """
@@ -76,7 +76,7 @@ class ToolsFile:
         """
         entries = [self.entry(tool) for tool in tools]
 
-        self._write({"tools": entries, "multi_step_tools": self.read_recipes()})
+        self._write({"multi_step_tools": [], **self._read(), "tools": entries})
 
     def write_recipes(self, recipes: list[Any]) -> None:
         """
@@ -86,6 +86,24 @@ class ToolsFile:
         :raises ToolsFileError: if the file is there but unusable.
         """
         self._write({**self._read(), "multi_step_tools": recipes})
+
+    def read_prompts(self) -> list[Any]:
+        """
+        Read the prompts as they are written, without checking each of them.
+
+        :returns: The entries of ``prompts``; empty if there are none.
+        :raises ToolsFileError: if the file is unusable.
+        """
+        return self._read().get("prompts", [])
+
+    def write_prompts(self, prompts: list[Any]) -> None:
+        """
+        Replace ``prompts`` and keep the rest of the file.
+
+        :param prompts: The entries to save.
+        :raises ToolsFileError: if the file is there but unusable.
+        """
+        self._write({**self._read(), "prompts": prompts})
 
     @staticmethod
     def entry(tool: Tool) -> dict[str, Any]:
@@ -147,12 +165,12 @@ class ToolsFile:
 
     def _has_lists(self, document: dict[str, Any]) -> bool:
         """
-        Check that both keys, where present, hold a list.
+        Check that the known keys, where present, hold a list.
 
         :param document: The content of the file.
         :returns: ``True`` if the shape is right.
         """
-        return all(isinstance(document.get(key, []), list) for key in ("tools", "multi_step_tools"))
+        return all(isinstance(document.get(key, []), list) for key in ("tools", "multi_step_tools", "prompts"))
 
     def _write(self, document: dict[str, Any]) -> None:
         """
