@@ -6,7 +6,7 @@ A library that spins up an [MCP](https://modelcontextprotocol.io) server from an
 
 - Tool generation from `openapi.json`: `path`/`query`/`header` parameters, `requestBody`, `operationId`
 - Local `$ref` resolution (with cycle protection)
-- MCP methods: `initialize`, `ping`, `tools/list`, `tools/call`
+- MCP methods: `initialize`, `ping`, `tools/list`, `tools/call`, `prompts/list`, `prompts/get`
 - Transports: HTTP (`POST /`) and stdio
 - Authorization via custom headers
 - API and network errors are returned as `isError: true`; the server doesn't crash
@@ -74,13 +74,14 @@ Run from the folder of `main.py` (`automcp` runs it, like Django's `manage.py`):
 | `automcp generate tools` | Build `tools_file` from the OpenAPI file |
 | `automcp generate descriptions` | Improve the descriptions in `tools_file` with an LLM |
 | `automcp generate multi-step-tools` | Combine tools into multi-step ones with an LLM |
+| `automcp generate prompts` | Write prompts that people start as commands with an LLM |
 
 Every command has `--help`.
 
 ## Tools file
 
 With `tools_file` the server takes its tools only from that file, so a changed spec or remote `$ref` cannot silently
-change what the agent sees. Three commands write it; keep it in git to review the changes.
+change what the agent sees. Four commands write it; keep it in git to review the changes.
 
 ```python
 from auto_mcp import AutoMCP
@@ -93,14 +94,15 @@ AutoMCP(is_server=False, openapi_file="petstore.json", base_url="https://petstor
 automcp generate tools                  # from the OpenAPI file, no LLM
 automcp generate descriptions           # better descriptions, written into the tools
 automcp generate multi-step-tools       # tools that combine several API calls
+automcp generate prompts                # ready-made requests that people start as commands
 ```
 
 ```json
-{"tools": [], "multi_step_tools": []}
+{"tools": [], "multi_step_tools": [], "prompts": []}
 ```
 
 The server does not start until `tools` is generated. `automcp check` shows how the file differs from the spec. Without
-`tools_file` the tools are built from the spec on every start, without improved descriptions and multi-step tools.
+`tools_file` the tools are built from the spec on every start, without improved descriptions, multi-step tools and prompts.
 
 ### LLM provider
 
@@ -177,6 +179,33 @@ Without `--task` the model offers up to `--max-tools` combinations itself.
 Options: `--task TEXT`, `--model`, `--skip-tool NAME`, `--refresh`, `--max-tools N`, and `--allow-method post` to let the model use tools that
 change data; by default it only sees `get` tools.
 
+### Prompts
+
+A prompt is a ready-made request that a person starts, for example as `/mcp__petstore__check_order 5` in Claude Code. The
+server only puts the arguments into the text; the agent then follows it like any other message. Use it for goals with
+conditions and conclusions that a multi-step tool cannot express. You can also write or edit prompts by hand:
+
+```json
+{
+  "name": "check_order",
+  "description": "Check the status of an order",
+  "arguments": [{"name": "order_id", "description": "Order number", "required": true}],
+  "tools": ["getOrderById"],
+  "text": "Get order {order_id} with getOrderById and describe its status briefly."
+}
+```
+
+- Every argument stands in the text as `{name}`; an optional one that is left out becomes `(not given)`.
+- `tools` lists the tools the text names, multi-step ones too. A prompt with a missing tool is skipped with a warning;
+  `automcp check` lists the reasons.
+
+```bash
+automcp generate prompts --task "Check an order and its pet"
+```
+
+Options: `--task TEXT`, `--model`, `--skip-tool NAME`, `--refresh`, `--max-prompts N`, and `--allow-method post` to let
+prompts use tools that change data; by default the model only sees `get` tools.
+
 ## Testing
 
 Unit tests run offline:
@@ -202,6 +231,7 @@ python tests/agent_simulation.py
 - `auto_mcp/llm/` — `LLMService`: the chat model shared by every LLM feature
 - `auto_mcp/tools_file/` — `ToolsFile` and its comparison with the spec
 - `auto_mcp/multi_step/` — multi-step tools: recipe, references, validator, executor, LLM generation
+- `auto_mcp/prompts/` — prompts: model, validator, LLM generation
 - `auto_mcp/descriptions/` — improved descriptions and their LLM generation (`enrich/`: `EnrichService`, `ArgumentPlanner`, `ApiProbe`, `DescriptionWriter`)
 
 ## Roadmap
