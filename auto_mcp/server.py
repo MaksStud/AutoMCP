@@ -30,6 +30,9 @@ from auto_mcp.multi_step.validator import RecipeValidator
 from auto_mcp.openapi.api_client import ApiClient
 from auto_mcp.openapi.loader import OpenAPILoader
 from auto_mcp.openapi.tools import BaseTool, Tool, ToolRegistry
+from auto_mcp.prompts.prompt import Prompt
+from auto_mcp.prompts.service import PromptService
+from auto_mcp.prompts.validator import PromptValidator
 from auto_mcp.protocol.context import ServerContext
 from auto_mcp.protocol.errors import JsonRpcError
 from auto_mcp.protocol.registry import Registry
@@ -116,7 +119,7 @@ class AutoMCP(Server):
 
         self._load_tools()
         tools_count = len(self._context.tools.list_tools())
-        logger.info("Loaded %s tools", tools_count)
+        logger.info("Loaded %s tools and %s prompts", tools_count, len(self._context.prompts))
         logger.info("Calling API at %s", self._context.api_client.base_url)
 
         if self._is_server:
@@ -177,12 +180,15 @@ class AutoMCP(Server):
         try:
             saved = self._tools_file.read_tools()
             recipes = self._tools_file.read_recipes()
+            prompts = self._tools_file.read_prompts()
         except ToolsFileError as error:
             return [str(error)]
 
-        _, recipe_problems = RecipeValidator(saved).validate_all(recipes)
+        multi_step_tools, recipe_problems = RecipeValidator(saved).validate_all(recipes)
+        tool_names = {tool.name for tool in [*saved, *multi_step_tools]}
+        _, prompt_problems = PromptValidator(tool_names).validate_all(prompts)
 
-        return [*ToolsDiff().compare(saved, current), *recipe_problems]
+        return [*ToolsDiff().compare(saved, current), *recipe_problems, *prompt_problems]
 
     def generate_tools(self) -> int:
         """
@@ -200,7 +206,7 @@ class AutoMCP(Server):
             file.write_tools(tools)
         except ToolsFileError as error:
             sys.exit(str(error))
-        self._multi_step_tools(tools)
+        self._prompts([*tools, *self._multi_step_tools(tools)])
 
         return len(tools)
 
@@ -252,6 +258,31 @@ class AutoMCP(Server):
         except ToolsFileError as error:
             sys.exit(str(error))
 
+    def generate_prompts(
+        self, model: str, allow_methods: set[str], skip_tools: set[str], refresh: bool, max_prompts: int, tasks: list[str]
+    ) -> int:
+        """
+        Let an LLM write prompts for the tools of the tools file and save them there.
+
+        :param model: LangChain model as ``provider:model``.
+        :param allow_methods: Lower-case methods, besides ``get``, whose tools a prompt may use.
+        :param skip_tools: Names of tools that must not be used.
+        :param refresh: Replace the saved prompts instead of adding to them.
+        :param max_prompts: How many new prompts to save at most when there are no tasks.
+        :param tasks: What the new prompts must do, one prompt per task; empty to let the model offer prompts itself.
+        :returns: How many prompts were saved.
+        :raises SystemExit: if there is no ``tools_file``, it is unusable, or the model gave nothing usable.
+        """
+        file = self._required_tools_file()
+        api_tools = self._api_tools()
+        tools = [*api_tools, *self._multi_step_tools(api_tools)]
+        llm = LLMService(model)
+
+        try:
+            return PromptService(llm, file).run(tools, allow_methods, skip_tools, refresh, max_prompts, tasks)
+        except ToolsFileError as error:
+            sys.exit(str(error))
+
     def _required_tools_file(self) -> ToolsFile:
         """
         Give the tools file to a command that writes it.
@@ -291,12 +322,13 @@ class AutoMCP(Server):
             sys.exit(str(error))
 
     def _load_tools(self) -> None:
-        """Register the tools this server offers: the API tools, then the multi-step ones."""
+        """Register what this server offers: the API tools, the multi-step ones and the prompts."""
         api_tools = self._api_tools()
         tools = [*api_tools, *self._multi_step_tools(api_tools)]
 
         for tool in tools:
             self._context.tools.register(tool)
+        self._context.prompts = {prompt.name: prompt for prompt in self._prompts(tools)}
 
     def _multi_step_tools(self, api_tools: list[Tool]) -> list[MultiStepTool]:
         """
@@ -313,6 +345,23 @@ class AutoMCP(Server):
             logger.warning(problem)
 
         return tools
+
+    def _prompts(self, tools: list[BaseTool]) -> list[Prompt]:
+        """
+        Read the prompts and warn about the ones that cannot be used.
+
+        :param tools: The tools a prompt may use.
+        :returns: The usable prompts; none without a tools file.
+        """
+        if self._tools_file is None:
+            return []
+
+        tool_names = {tool.name for tool in tools}
+        prompts, problems = PromptValidator(tool_names).validate_all(self._tools_file.read_prompts())
+        for problem in problems:
+            logger.warning(problem)
+
+        return prompts
 
     async def _process(self, raw_message: str) -> dict[str, Any] | None:
         """
