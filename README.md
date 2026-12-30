@@ -609,3 +609,7 @@ Open pull requests into `dev`; `main` accepts only `dev`.
 | `auto_mcp/prompts/`      | Prompts: validation, rendering, generation             |
 
 Plans are in [PLAN.md](PLAN.md) (in Ukrainian).
+
+## License
+
+[MIT](LICENSE)

@@ -613,3 +613,7 @@ python tests/agent_simulation.py    # грає роль агента на жив
 | `auto_mcp/prompts/` | Промпти: перевірка, підстановка, генерація |
 
 Плани: [PLAN.md](PLAN.md).
+
+## Ліцензія
+
+[MIT](LICENSE)
