@@ -1,12 +1,13 @@
 import re
 
 SERVER_NAME: str = "auto_mcp"
-VERSION: str = "0.3.0"
+VERSION: str = "0.4.0"
 
 # Standard JSON-RPC 2.0 error codes.
 PARSE_ERROR: int = -32700
 INVALID_REQUEST: int = -32600
 METHOD_NOT_FOUND: int = -32601
+INVALID_PARAMS: int = -32602
 PARSE_ERROR_MESSAGE: str = "Parse error"
 METHOD_NOT_FOUND_MESSAGE: str = "Method not found: {method}"
 SSE_NOT_ACCEPTED_MESSAGE: str = "Accept must include {sse_type}"
@@ -62,6 +63,7 @@ MAX_SETS_NOTE: str = "Give at most {count} sets of arguments."
 CALL_RESULT: str = "Arguments: {arguments}\n{outcome}"
 API_REQUEST_FAILED: str = "API request failed:"
 INVALID_ARGUMENTS: str = "Invalid arguments:"
+MISSING_CLIENT_HEADERS: str = "Not called: the MCP client must send these headers: {names}. Add them to the settings of this server in the client."
 TOOL_CRASHED: str = "Tool {name} failed: {error!r}"
 UNKNOWN_TOOL: str = "Unknown tool: {name}"
 BLANK_DESCRIPTION: str = "description is blank"
@@ -116,7 +118,7 @@ TOOLS_FILE_NOT_SET: str = 'Pass tools_file="tools.json" to AutoMCP to choose the
 TOOLS_FILE_NO_TOOLS: str = "{path} has no tools yet: run `automcp generate tools`"
 TOOLS_FILE_UNREADABLE: str = "Cannot read tools file {path}: {error}"
 TOOLS_FILE_NOT_SAVED: str = "Cannot save tools file {path}, it was not changed: {error}"
-TOOLS_FILE_WRONG_SHAPE: str = 'Tools file {path} must look like {{"tools": [...], "multi_step_tools": [...]}}'
+TOOLS_FILE_WRONG_SHAPE: str = 'Tools file {path} must look like {{"tools": [...], "multi_step_tools": [...], "prompts": [...]}}'
 TOOLS_FILE_BAD_TOOL: str = "Tools file {path} has an unusable tool: {error}"
 TOOLS_FILE_DUPLICATE: str = "Tools file {path} has tools with the same name more than once: {names}"
 TOOL_NOT_IN_FILE: str = "Tool {name} is in the spec but not in the tools file"
@@ -201,3 +203,53 @@ MULTI_STEP_TOOLS_GENERATED: str = "Generated {count} multi-step tools."
 MULTI_STEP_ALLOW_METHOD_HELP: str = "Also use tools of this method (besides get) in steps; repeatable."
 MULTI_STEP_SKIP_TOOL_HELP: str = "Never use this tool in steps; repeatable."
 MAX_TOOLS_OPTION_HELP: str = "How many new multi-step tools to save at most; not used with --task."
+
+# {order_id} in the text of a prompt; other braces, such as JSON, are plain text.
+PROMPT_PLACEHOLDER: re.Pattern[str] = re.compile(r"\{(\w+)\}")
+# Clients turn the name into a command, so it cannot have spaces.
+PROMPT_NAME_PATTERN: re.Pattern[str] = re.compile(r"[A-Za-z0-9_-]+")
+PROMPT_ARGUMENT_NOT_GIVEN: str = "(not given)"
+UNKNOWN_PROMPT: str = "Unknown prompt: {name}"
+PROMPT_ARGUMENTS_NOT_TEXT: str = "Arguments must be an object with text values"
+PROMPT_MISSING_ARGUMENTS: str = "Missing required arguments: {names}"
+PROMPT_PROBLEM: str = "Prompt {name}: {problem}"
+PROMPT_BAD_NAME: str = "its name must have only letters, digits, _ and -"
+PROMPT_NAME_TAKEN: str = "another prompt already has this name"
+PROMPT_BLANK_TEXT: str = "its text is blank"
+PROMPT_UNKNOWN_TOOL: str = "it uses unknown tool {tool}"
+PROMPT_REPEATED_ARGUMENT: str = "argument {name} is listed more than once"
+PROMPT_UNKNOWN_PLACEHOLDER: str = "the text has {{{name}}}, but there is no such argument"
+PROMPT_UNUSED_ARGUMENT: str = "argument {name} is not used in the text"
+
+DEFAULT_MAX_PROMPTS: int = 5
+PROMPTS_INSTRUCTIONS: str = (
+    "You write ready-made prompts for the users of an AI agent that can call the given API tools. A user starts a prompt "
+    "as a command and fills in its arguments; the agent then gets the text as a request of the user. Write prompts for "
+    "goals that need several calls, a choice between them or a conclusion from the data, not for a single plain call.\n"
+    "The text tells the agent what to do step by step, which tools to call by their exact names, what to do when "
+    "something is not found, and what to answer. Use only the given tools and list all of them that the text names in "
+    "tools. Put {name} in the text where the value of an argument goes; every argument must be used this way, and braces "
+    "are for nothing else. An optional argument that the user leaves out becomes (not given), so say what to do then. "
+    "Ask only for what the user knows, never for something a tool can find."
+)
+PROMPT_OFFER: str = "Offer at most {count} new prompts."
+PROMPT_TASK: str = (
+    "Write exactly one new prompt that does this task, and nothing else:\n{task}\n\n"
+    "If the given tools cannot do it, leave prompts empty and say why in reason; do not offer something else."
+)
+PROMPT_REQUEST: str = "{goal}\n\nThe tools you may use:\n\n{tools}\n\nPrompts that already exist, do not repeat them: {names}"
+PROMPT_TOOL_BRIEF: str = "Tool: {name}\nDescription: {description}\nInput schema: {schema}"
+PROMPT_NAME_HELP: str = "Short name of the command: letters, digits, _ and -, e.g. check_order."
+PROMPT_DESCRIPTION_HELP: str = "What the prompt does, for the user who chooses it."
+PROMPT_ARGUMENTS_HELP: str = "The values the user fills in."
+PROMPT_TOOLS_HELP: str = "Exact names of the tools the text tells the agent to call."
+PROMPT_TEXT_HELP: str = "The request to the agent, with {name} for every argument."
+PROMPT_REASON_HELP: str = "Why there are no prompts; empty if there are."
+PROMPT_TASK_FAILED: str = "No prompt for the task '{task}': {reason} (tools that change data are used only with --allow-method)"
+NO_TOOLS_FOR_PROMPTS: str = "There are no tools for prompts: only get tools are used unless --allow-method is given."
+NO_PROMPTS: str = "The model gave no usable prompts; the tools file was not changed."
+PROMPTS_GENERATED: str = "Generated {count} prompts."
+PROMPT_TASK_OPTION_HELP: str = "What a new prompt must do, in your words; one prompt is made per task; repeatable. Without it the model offers prompts itself."
+PROMPT_ALLOW_METHOD_HELP: str = "Also use tools of this method (besides get) in prompts; repeatable."
+PROMPT_SKIP_TOOL_HELP: str = "Never use this tool in prompts; repeatable."
+MAX_PROMPTS_OPTION_HELP: str = "How many new prompts to save at most; not used with --task."

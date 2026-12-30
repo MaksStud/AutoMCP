@@ -2,6 +2,10 @@ from dataclasses import dataclass
 from typing import Any
 
 
+class InvalidParamsError(Exception):
+    """The parameters of a request cannot be used; the message says why."""
+
+
 @dataclass(frozen=True)
 class JsonRpcError:
     """A JSON-RPC 2.0 error: a standard code and a short message for the client."""

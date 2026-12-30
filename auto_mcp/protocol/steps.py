@@ -3,9 +3,10 @@ from typing import Any
 
 import httpx
 
-from auto_mcp.constants import API_REQUEST_FAILED, INVALID_ARGUMENTS, TOOL_CRASHED, UNKNOWN_TOOL, VERSION
+from auto_mcp.constants import API_REQUEST_FAILED, INVALID_ARGUMENTS, MISSING_CLIENT_HEADERS, TOOL_CRASHED, UNKNOWN_PROMPT, UNKNOWN_TOOL, VERSION
 from auto_mcp.multi_step.executor import MultiStepExecutor
 from auto_mcp.multi_step.tool import MultiStepTool
+from auto_mcp.protocol.errors import InvalidParamsError
 from auto_mcp.protocol.step import Lifecycle
 from auto_mcp.openapi.tools import BaseTool, Tool
 
@@ -21,11 +22,11 @@ class Initialize(Lifecycle):
         """
         Answer the client's ``initialize``.
 
-        :returns: The protocol version the client asked for, the ``tools`` capability and the server name and version.
+        :returns: The protocol version the client asked for, the ``tools`` and ``prompts`` capabilities and the server name and version.
         """
         return {
             "protocolVersion": self.params["protocolVersion"],
-            "capabilities": {"tools": {}},
+            "capabilities": {"tools": {}, "prompts": {}},
             "serverInfo": {"name": self.context.name, "version": VERSION},
         }
 
@@ -70,7 +71,7 @@ class ToolsCall(Lifecycle):
         Validate the arguments of a tool call and run it against the API.
 
         :returns: The MCP tool result; ``isError`` is true if the tool is unknown, the arguments
-            are invalid or the API call failed.
+            are invalid, the client did not send a header to forward, or the API call failed.
         """
         name = self.params["name"]
         arguments = self.params.get("arguments", {})
@@ -79,6 +80,10 @@ class ToolsCall(Lifecycle):
         tool = self.context.tools.get(name)
         if tool is None:
             return self._unknown_tool(name)
+
+        missing = self.context.api_client.missing_headers
+        if missing:
+            return self._text_result(MISSING_CLIENT_HEADERS.format(names=", ".join(missing)), is_error=True)
 
         try:
             return await self._run(tool, arguments)
@@ -159,4 +164,46 @@ class ToolsCall(Lifecycle):
         return {"content": [{"type": "text", "text": text}], "isError": is_error}
 
 
-STEPS: tuple[type[Lifecycle], ...] = (Initialize, Ping, ToolsList, ToolsCall)
+class PromptsList(Lifecycle):
+    """``prompts/list``: show the client every prompt."""
+
+    method = "prompts/list"
+
+    async def build_result(self) -> dict[str, Any]:
+        """
+        List the prompts.
+
+        :returns: ``prompts`` with the name, description and arguments of each prompt.
+        """
+        prompts = self.context.prompts.values()
+
+        return {"prompts": [prompt.listing() for prompt in prompts]}
+
+
+class PromptsGet(Lifecycle):
+    """``prompts/get``: give the text of one prompt with the person's values in it."""
+
+    method = "prompts/get"
+
+    async def build_result(self) -> dict[str, Any]:
+        """
+        Render the prompt.
+
+        :returns: The description and the text as one message of the user.
+        :raises InvalidParamsError: if there is no such prompt or its arguments are wrong.
+        """
+        name = self.params.get("name")
+        values = self.params.get("arguments") or {}
+        prompt = self.context.prompts.get(name) if isinstance(name, str) else None
+        if prompt is None:
+            raise InvalidParamsError(UNKNOWN_PROMPT.format(name=name))
+
+        problems = prompt.argument_problems(values)
+        if problems:
+            raise InvalidParamsError("; ".join(problems))
+        logger.info("Prompt: %s", name)
+
+        return {"description": prompt.description, "messages": [{"role": "user", "content": {"type": "text", "text": prompt.render(values)}}]}
+
+
+STEPS: tuple[type[Lifecycle], ...] = (Initialize, Ping, ToolsList, ToolsCall, PromptsList, PromptsGet)

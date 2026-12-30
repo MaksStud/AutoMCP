@@ -1,5 +1,5 @@
 import json
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from typing import Any
 from urllib.parse import urlparse
 
@@ -12,7 +12,7 @@ from auto_mcp.constants import INVALID_REQUEST, SESSION_HEADER, SSE_NOT_ACCEPTED
 from auto_mcp.protocol.errors import JsonRpcError
 from auto_mcp.transport.sessions import Session, SseEvent
 
-Process = Callable[[str], Awaitable[dict[str, Any] | None]]
+Process = Callable[[str, Mapping[str, str]], Awaitable[dict[str, Any] | None]]
 
 
 class StreamableHttp:
@@ -20,7 +20,7 @@ class StreamableHttp:
 
     def __init__(self, process: Process) -> None:
         """
-        :param process: Coroutine that handles one raw JSON-RPC message and returns the response, if any.
+        :param process: Coroutine that handles one raw JSON-RPC message, given with the request headers, and returns the response, if any.
         """
         self._process = process
         self._sessions: dict[str, Session] = {}
@@ -87,7 +87,7 @@ class StreamableHttp:
             if isinstance(session_or_error, Response):
                 return session_or_error
 
-        message = await self._process(raw)
+        message = await self._process(raw, request.headers)
         if message is None:
             return Response(status_code=202)
 

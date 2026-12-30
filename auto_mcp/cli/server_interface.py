@@ -58,6 +58,22 @@ class Server(ABC):
         """
 
     @abstractmethod
+    def generate_prompts(
+        self, model: str, allow_methods: set[str], skip_tools: set[str], refresh: bool, max_prompts: int, tasks: list[str]
+    ) -> int:
+        """
+        Generate prompts with an LLM and save them in the tools file.
+
+        :param model: LangChain model as ``provider:model``.
+        :param allow_methods: Lower-case methods, besides ``get``, whose tools a prompt may use.
+        :param skip_tools: Names of tools that must not be used.
+        :param refresh: Replace the saved prompts instead of adding to them.
+        :param max_prompts: How many new prompts to save at most when there are no tasks.
+        :param tasks: What the new prompts must do, one prompt per task; empty to let the model offer prompts itself.
+        :returns: How many prompts were saved.
+        """
+
+    @abstractmethod
     def list_tools(self) -> list[BaseTool]:
         """
         Load the tools as the agent sees them.
