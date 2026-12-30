@@ -590,7 +590,6 @@ git clone https://github.com/MaksStud/AutoMCP.git && cd AutoMCP
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 pytest                              # offline
-python tests/agent_simulation.py    # plays an agent against the live Petstore API; main.py must use stdio
 ```
 
 Open pull requests into `dev`; `main` accepts only `dev`.
@@ -608,4 +607,6 @@ Open pull requests into `dev`; `main` accepts only `dev`.
 | `auto_mcp/multi_step/`   | Multi-step tools: validation, running, generation      |
 | `auto_mcp/prompts/`      | Prompts: validation, rendering, generation             |
 
-Plans are in [PLAN.md](PLAN.md) (in Ukrainian).
+## License
+
+[MIT](LICENSE)

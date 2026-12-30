@@ -1,6 +1,7 @@
 from pathlib import Path
 from typing import Any
 
+import click
 import pytest
 from typer.testing import CliRunner
 
@@ -78,8 +79,10 @@ def test_missing_model_is_an_error(monkeypatch: pytest.MonkeyPatch, command: str
 
     result = CliRunner().invoke(AutoMCP(False, "openapi.json")._cli(), ["generate", command])
 
+    # On GitHub Actions the message is coloured, and the codes split the name of the option.
+    output = click.unstyle(result.output)
     assert result.exit_code == 2
-    assert "--model" in result.output and "LLM_MODEL" in result.output
+    assert "--model" in output and "LLM_MODEL" in output
 
 
 def test_run_reads_the_env_file(created: Created, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
