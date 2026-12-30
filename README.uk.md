@@ -594,7 +594,6 @@ git clone https://github.com/MaksStud/AutoMCP.git && cd AutoMCP
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 pytest                              # офлайн
-python tests/agent_simulation.py    # грає роль агента на живому API Petstore; main.py має використовувати stdio
 ```
 
 Відкривай pull request у `dev`; `main` приймає лише `dev`.
@@ -611,8 +610,6 @@ python tests/agent_simulation.py    # грає роль агента на жив
 | `auto_mcp/descriptions/` | Генерація описів |
 | `auto_mcp/multi_step/` | Складені тули: перевірка, виконання, генерація |
 | `auto_mcp/prompts/` | Промпти: перевірка, підстановка, генерація |
-
-Плани: [PLAN.md](PLAN.md).
 
 ## Ліцензія
 
